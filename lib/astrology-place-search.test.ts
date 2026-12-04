@@ -48,7 +48,7 @@ test("city input is bounded, supports only the selected locales and rejects malf
   for (const language of [null, "zh", "EN", {}, "en&url=https://outside.invalid"]) assert.throws(() => parsePlaceSearch("Town", language), /invalid_query/);
 });
 
-test("place route denies foreign origins, unrelated hosts, unsupported fields and duplicate parameters", async () => {
+test("place route denies foreign origins, unrelated hosts and anonymous same-origin callers", async () => {
   const environment = process.env as Record<string, string | undefined>;
   const names = ["NODE_ENV", "ASTROLOGY_PREVIEW_ENABLED", "VERCEL"] as const;
   const before = Object.fromEntries(names.map(name => [name, environment[name]]));
@@ -61,11 +61,12 @@ test("place route denies foreign origins, unrelated hosts, unsupported fields an
     const direct = new NextRequest(`${base}/api/astrology/places?q=x&language=en`, { headers: { host: "127.0.0.1:3110" } });
     assert.equal((await GET(direct)).status, 403);
     const sameOriginGet = new NextRequest(`${base}/api/astrology/places?q=x&language=en`, { headers: { host: "127.0.0.1:3110", "sec-fetch-site": "same-origin" } });
-    assert.equal((await GET(sameOriginGet)).status, 400);
+    assert.equal((await GET(sameOriginGet)).status, 404);
+    assert.equal((await GET(request())).status, 404);
     for (const query of ["q=town", "q=town&language=zh", "q=x&language=en", "q=town&q=city&language=en", "q=town&language=en&language=ru", "q=town&language=en&birth=private", "q=" + "x".repeat(121) + "&language=en"]) {
-      const response = await GET(request(query)); assert.equal(response.status, 400);
+      const response = await GET(request(query)); assert.equal(response.status, 404);
       assert.equal(response.headers.get("cache-control"), "private, no-store"); assert.equal(response.headers.get("set-cookie"), null);
-      assert.deepEqual(await response.json(), { code: "invalid_query" });
+      assert.deepEqual(await response.json(), { code: "not_found" });
     }
   } finally { for (const name of names) { if (before[name] === undefined) delete environment[name]; else environment[name] = before[name]; } }
 });

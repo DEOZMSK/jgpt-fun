@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import descope from "@descope/node-sdk";
 import { allowedLabRequest } from "../../../../lib/lab-request";
 import { parsePlaceSearch, searchPlaces, PlaceSearchError } from "../../../../lib/astrology/place-search";
+import { validateLabSession } from "../../../../lib/lab-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +10,7 @@ const json = (value: unknown, status: number) => NextResponse.json(value, { stat
 
 export async function GET(request: NextRequest) {
   if (!allowedLabRequest(request, true)) return json({ code: "forbidden" }, 403);
+  if (!(await validateLabSession(request.cookies.get(descope.SessionTokenCookieName)?.value))?.owner) return json({ code: "not_found" }, 404);
   try {
     const params = request.nextUrl.searchParams;
     if (Array.from(params.keys()).some(key => key !== "q" && key !== "language") || params.getAll("q").length !== 1 || params.getAll("language").length !== 1) throw new PlaceSearchError("invalid_query");

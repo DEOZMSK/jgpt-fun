@@ -1,2 +1,5 @@
-import {redirect} from "next/navigation";
-export default function Home(){redirect("/ru/astrology/home");}
+import { AuthPage } from "./auth/AuthPage";
+
+export default function Home() {
+  return <AuthPage intro />;
+}

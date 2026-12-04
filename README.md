@@ -1,13 +1,14 @@
 # JGPT-FUN
 
-An independent open Jyotish calculation laboratory, licensed **AGPL-3.0-or-later**.
-Professional natal and divisional charts, periods, transits and calendar tools,
-powered by the native Swiss Ephemeris engine. Each browser starts with an empty
-collection of charts, folders and notes.
+An independent open Jyotish application, licensed **AGPL-3.0-or-later**. The
+sign-in preview adds the English entry and a signed-in chat shell. The owner
+workspace retains natal and divisional charts, periods, transits and calendar
+tools powered by Swiss Ephemeris.
 
 ## Run
 
-Node.js 22, npm. No environment secrets are required.
+Node.js 22, npm. The build works without identity configuration. Local sign-in
+requires the dedicated Descope project. See `.env.example`.
 
 ```sh
 npm ci --ignore-scripts
@@ -21,10 +22,28 @@ npm start
 
 Open http://127.0.0.1:3110. For development use `npm run dev` instead of start;
 never run duplicate listeners.
-Public routes are `/ru/astrology` and `/en/astrology`. `/` opens the Russian home.
-The collection starts empty. Charts, folders, notes and versioned results live
+Public routes are `/`, `/auth` and `/privacy`. `/chat` requires a verified
+session. Owner routes are `/admin`, `/admin/crm` and `/ru/astrology` (with an
+optional English workspace at `/en/astrology`). The collection starts empty.
+Owner charts, folders, notes and versioned results live
 only in IndexedDB in this browser.
 Clearing browser data loses the collection. No import or synchronization is included.
+
+### Authentication preview
+
+1. Connect a dedicated Descope User Auth resource to JGPT-FUN Preview only.
+   Configure a sign-up-or-in flow with Google and email OTP, verified emails,
+   and the exact preview origin. Treat preconfigured Google credentials as test-only.
+2. Set `NEXT_PUBLIC_DESCOPE_PROJECT_ID` and optionally `JGPT_FUN_AUTH_FLOW_ID`.
+   Log in with the intended owner and set `JGPT_FUN_OWNER_USER_ID` to that account's
+   immutable Descope user ID in the Preview environment. This is server-side only.
+3. To display contacts in the app, use a project-scoped, read-only management
+   key in `JGPT_FUN_CRM_READ_KEY`. Descope's user directory is the source of truth.
+   Login does not grant marketing consent. No message history or birth data is
+   collected in this preview.
+4. Verify Google and email OTP with test accounts. Check that the owner can
+   reach the workshop and CRM, and that a separate signed-in visitor cannot
+   reach either route or use the owner calculation API. Verify sign-out.
 
 ## Calculations and delivery
 
@@ -38,7 +57,8 @@ Request admission is not a distributed quota; platform limits remain relevant.
 Vercel project `jgpt-fun`. Production branch `main`;
 only `main` and intentional `release/**` branches deploy. PR CI runs checks on Linux
 without a preview deployment. The UI source link points to the deployed Git SHA.
-Intended primary domain: https://jgpt.fun; www redirects to the apex.
+Application origin: https://jgpt-fun.vercel.app. The previous custom domain
+currently serves a separate site.
 No offline caching of personal pages or server responses is enabled.
 
 ## License and contributions
