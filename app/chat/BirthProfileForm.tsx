@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { formatHistoricalOffset, parseHistoricalOffset, type BirthCoordinates } from "../../lib/birth-coordinates";
 import type { BirthTimeZoneReview } from "../../lib/chat-birth";
@@ -9,6 +9,7 @@ import styles from "./chat.module.css";
 
 type NearbyPlace = CityChoice & { distanceKm: number };
 type Location = { placeId: number; cityQuery: string } | { placeId: number | null; coordinates: string };
+type ReviewedTime = BirthTimeZoneReview & { date: string; time: string };
 
 const requestErrors: Record<string, string> = {
   already_exists: "This account already has a birth profile. Reload to see the saved details.",
@@ -29,14 +30,13 @@ async function postBirthRequest<Result>(path: string, input: unknown, fallback: 
 
 export function BirthProfileForm() {
   const router = useRouter();
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
+  const form = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<"city" | "coordinates">("city");
   const [query, setQuery] = useState("");
   const [coordinates, setCoordinates] = useState("");
   const [nearby, setNearby] = useState<{ point: BirthCoordinates; places: NearbyPlace[] } | null>(null);
   const [location, setLocation] = useState<Location | null>(null);
-  const [review, setReview] = useState<BirthTimeZoneReview | null>(null);
+  const [review, setReview] = useState<ReviewedTime | null>(null);
   const [offsetSource, setOffsetSource] = useState<"iana" | "manual">("iana");
   const [ianaOffset, setIanaOffset] = useState("");
   const [manualOffset, setManualOffset] = useState("");
@@ -73,12 +73,19 @@ export function BirthProfileForm() {
   }
 
   async function checkTimeZone() {
-    if (!location || !date || !time) return;
+    if (!location || !form.current) return;
+    const fields = new FormData(form.current);
+    const date = fields.get("date");
+    const time = fields.get("time");
     clearReview();
+    if (typeof date !== "string" || !date || typeof time !== "string" || !time) {
+      setError("Enter your birth date and exact local birth time first.");
+      return;
+    }
     setPending("review");
     try {
       const result = await postBirthRequest<BirthTimeZoneReview>("/api/chat/birth-profile?review=1", { date, time, ...location }, "The historical time zone is unavailable. Try again in a moment.");
-      setReview(result);
+      setReview({ ...result, date, time });
       setOffsetSource(result.requiresVerification || result.offsets.length === 0 ? "manual" : "iana");
       setIanaOffset(result.offsets.length === 1 ? String(result.offsets[0]) : "");
       setManualOffset("");
@@ -90,10 +97,16 @@ export function BirthProfileForm() {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!location || !review || !confirmed || offset === null || disabled) return;
+    const fields = new FormData(event.currentTarget);
+    if (fields.get("date") !== review.date || fields.get("time") !== review.time) {
+      clearReview();
+      setError("Review the time zone again for the updated birth details.");
+      return;
+    }
     setPending("save");
     setError("");
     try {
-      await postBirthRequest("/api/chat/birth-profile", { date, time, ...location, confirmed, offsetSource, utcOffsetMinutes: offset }, "We couldn’t save your birth profile. Try again in a moment.");
+      await postBirthRequest("/api/chat/birth-profile", { date: review.date, time: review.time, ...location, confirmed, offsetSource, utcOffsetMinutes: offset }, "We couldn’t save your birth profile. Try again in a moment.");
       setSaved(true);
       router.refresh();
     } catch (issue) {
@@ -101,10 +114,10 @@ export function BirthProfileForm() {
     } finally { setPending(null); }
   }
 
-  return <form className={styles.birthForm} onSubmit={save}>
+  return <form ref={form} className={styles.birthForm} onSubmit={save}>
     <div className={styles.birthTimeFields}>
-      <label>Birth date<input type="date" min="1900-01-01" value={date} required disabled={disabled} onChange={(event) => { setDate(event.target.value); clearReview(); }} /></label>
-      <label>Local birth time<input type="time" step="1" value={time} required disabled={disabled} onChange={(event) => { setTime(event.target.value); clearReview(); }} /></label>
+      <label>Birth date<input name="date" type="date" min="1900-01-01" required disabled={disabled} onInput={clearReview} /></label>
+      <label>Local birth time<input name="time" type="time" step="1" required disabled={disabled} onInput={clearReview} /></label>
     </div>
     <div className={styles.birthLocation}>
       <button type="button" disabled={disabled} onClick={() => { setMode(mode === "city" ? "coordinates" : "city"); setNearby(null); setQuery(""); chooseLocation(null); }}>
@@ -127,7 +140,7 @@ export function BirthProfileForm() {
         </>}
       </>}
     </div>
-    <button type="button" disabled={disabled || !location || !date || !time} onClick={checkTimeZone}>{pending === "review" ? "Checking time zone…" : "Review birth time zone"}</button>
+    <button type="button" disabled={disabled || !location} onClick={checkTimeZone}>{pending === "review" ? "Checking time zone…" : "Review birth time zone"}</button>
     {review && <div className={styles.birthLocation}>
       {review.timezone && <p role="status">Time zone reference · {review.timezone}{review.offsets.length > 0 && ` · ${review.offsets.map(formatHistoricalOffset).join(" or ")}`}</p>}
       {!review.timezone && <p role="status">The coordinates alone do not establish a historical time zone. Verify the offset for that location and date before saving.</p>}
