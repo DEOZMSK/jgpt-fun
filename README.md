@@ -48,10 +48,15 @@ Clearing browser data loses the collection. No import or synchronization is incl
    reach the workshop and CRM, and that a separate signed-in visitor cannot
    reach either route or use the owner calculation API. Verify sign-out.
 
-The chat collects one exact birth profile per account. The server resolves the
-selected city against the bundled GeoNames catalog and checks the historical
-time zone with the engine's birth input validation. Uncertain details leave the
-profile unsaved. CRM links to each contact's profile for the owner. Birth
+The chat collects one exact birth profile per account. The server uses the
+bundled GeoNames catalog for city search and nearby-place suggestions. Decimal
+or degrees/minutes/seconds coordinates are kept as entered numerically. The
+app shows applicable IANA offsets on the birth date and accepts a separately
+verified historical offset. An independently verified offset is required for
+dates before 1970, or when the database cannot resolve the position and time.
+The canonical UTC instant and local civil details are stored separately for
+future engine-backed readings. Uncertain details leave the profile unsaved.
+CRM links to each contact's profile for the owner. Birth
 profiles use the private `birth-profiles/v1/` prefix and the same hashed account
 key as contacts. The preview does not calculate a reading, take payments or
 store chat messages.

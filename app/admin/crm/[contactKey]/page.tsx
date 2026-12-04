@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { dashaOffsetLabel } from "../../../../lib/astrology/dasha-display";
+import { formatHistoricalOffset } from "../../../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../../../lib/chat-birth";
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { requireLabOwner } from "../../../../lib/lab-auth";
@@ -24,7 +24,9 @@ export default async function CrmBirthProfilePage({ params }: { params: Promise<
     {birth && <dl>
       <dt>Дата и местное время</dt><dd>{birth.date} · {birth.time}</dd>
       <dt>Место рождения</dt><dd>{birth.place}</dd>
-      <dt>Часовой пояс на дату рождения</dt><dd>{birth.timezone} · {dashaOffsetLabel(birth.utcOffsetMinutes)}</dd>
+      {birth.coordinates && <><dt>Введённые координаты</dt><dd>{birth.coordinates.latitude}, {birth.coordinates.longitude}</dd></>}
+      <dt>Смещение на дату рождения</dt>
+      <dd>{birth.offsetSource === "manual" ? "Подтверждено вручную" : birth.timezone} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</dd>
     </dl>}
   </main>;
 }

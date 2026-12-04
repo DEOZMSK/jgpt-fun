@@ -200,7 +200,9 @@
     },
     {
       "file": "lib/astrology/place-search.ts",
-      "sha256": "303517accd115ddc2a0db726141fa628a50feb6945dce75617ae8e0f21118a3d"
+      "sha256": "5a321c09d27ffb81b270cf6e669720f4d7b9cbe60ed9e6f91cd73ec05f0e3f6f",
+      "initialSha256": "303517accd115ddc2a0db726141fa628a50feb6945dce75617ae8e0f21118a3d",
+      "change": "2026-12-04: Nearby-place lookup from the same catalog; calculation modules and name search output preserved."
     }
   ]
 }

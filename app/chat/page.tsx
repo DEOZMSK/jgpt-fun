@@ -2,6 +2,7 @@ import descope from "@descope/node-sdk";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { after } from "next/server";
+import { formatHistoricalOffset } from "../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
 import { syncVerifiedContact } from "../../lib/crm-contacts";
@@ -45,7 +46,9 @@ export default async function ChatPage() {
       {birth && <div className={styles.savedProfile}>
         <h2>Birth profile saved</h2>
         <p>{birth.date} · {birth.time}</p>
-        <p>{birth.place} · {birth.timezone}</p>
+        <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
+        {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
+        {birth.coordinates && <p>{birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
         <p>Personal readings will appear here when calculations are connected.</p>
       </div>}
     </section>

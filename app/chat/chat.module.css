@@ -10,7 +10,7 @@
 .page footer { padding: 20px 0; font-size: 13px; text-align: center; }
 .birthForm { display: grid; gap: 16px; margin-top: 24px; text-align: left; }
 .birthForm label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
-.birthForm input:not([type="checkbox"]) { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.birthForm input:not([type="checkbox"]), .birthForm select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .birthForm p, .birthForm details { font-size: 14px; line-height: 1.5; }
 .birthForm details p { margin-top: 6px; }
 .birthForm summary { cursor: pointer; }
@@ -20,7 +20,8 @@
 .primary { background: var(--ink); color: var(--canvas); }
 .primary:disabled { opacity: .5; }
 .birthForm .error { color: #a62020; }
-.timezone { margin-top: -8px; }
+.birthLocation { display: grid; gap: 10px; }
+.birthLocation > button { justify-self: start; }
 .savedProfile { display: grid; gap: 8px; margin-top: 24px; }
 .savedProfile h2 { font-weight: 700; }
 @media (max-width: 420px) { .birthTimeFields { grid-template-columns: 1fr; } }
