@@ -42,12 +42,19 @@ Clearing browser data loses the collection. No import or synchronization is incl
    email when Descope confirms it belongs to that account and is verified.
    Each account has one contact, synchronized whenever it opens the chat.
    Existing users enter the CRM after their next chat visit. For a data removal
-   request, remove the account in Descope and its contact from the private store.
-   Login does not grant marketing consent. No message history or birth data is
-   collected in this preview.
+   request, disable the account in Descope before removing its contact and birth
+   profile from the private store. Login does not grant marketing consent.
 4. Verify Google and email OTP with test accounts. Check that the owner can
    reach the workshop and CRM, and that a separate signed-in visitor cannot
    reach either route or use the owner calculation API. Verify sign-out.
+
+The chat collects one exact birth profile per account. The server resolves the
+selected city against the bundled GeoNames catalog and checks the historical
+time zone with the engine's birth input validation. Uncertain details leave the
+profile unsaved. CRM links to each contact's profile for the owner. Birth
+profiles use the private `birth-profiles/v1/` prefix and the same hashed account
+key as contacts. The preview does not calculate a reading, take payments or
+store chat messages.
 
 ## Calculations and delivery
 

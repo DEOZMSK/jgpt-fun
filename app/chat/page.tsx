@@ -2,18 +2,29 @@ import descope from "@descope/node-sdk";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { after } from "next/server";
-import { contactsConfigured, syncVerifiedContact } from "../../lib/crm-contacts";
+import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
+import { readChatBirth } from "../../lib/chat-birth-storage";
+import { syncVerifiedContact } from "../../lib/crm-contacts";
 import { authProjectId, requireLabUser } from "../../lib/lab-auth";
+import { accountStorageKey, privateStorageConfigured } from "../../lib/lab-storage";
+import { BirthProfileForm } from "./BirthProfileForm";
 import { SignOut } from "./SignOut";
 import styles from "./chat.module.css";
 
 export default async function ChatPage() {
   const user = await requireLabUser();
-  if (contactsConfigured()) {
+  const projectId = authProjectId();
+  let birth: BirthSummary | null = null;
+  let profileAvailable = privateStorageConfigured();
+  if (profileAvailable) {
     const refreshToken = (await cookies()).get(descope.RefreshTokenCookieName)?.value;
     if (refreshToken && refreshToken.length <= 4096) {
-      after(() => syncVerifiedContact(authProjectId(), user.id, refreshToken));
+      after(() => syncVerifiedContact(projectId, user.id, refreshToken));
     }
+    try {
+      const savedBirth = await readChatBirth(accountStorageKey(projectId, user.id));
+      birth = savedBirth ? birthSummary(savedBirth) : null;
+    } catch { profileAvailable = false; }
   }
 
   return <main className={styles.page}>
@@ -26,7 +37,17 @@ export default async function ChatPage() {
     </header>
     <section aria-labelledby="chat-title">
       <h1 id="chat-title">Your Jyotish chat</h1>
-      <p>You’re signed in. Personal readings will be available here once birth details and calculations are connected.</p>
+      {!profileAvailable && <p role="status">Birth profiles are temporarily unavailable. Try again in a moment.</p>}
+      {profileAvailable && !birth && <>
+        <p>Enter your birth date, exact time and birthplace to set up your personal reading.</p>
+        <BirthProfileForm />
+      </>}
+      {birth && <div className={styles.savedProfile}>
+        <h2>Birth profile saved</h2>
+        <p>{birth.date} · {birth.time}</p>
+        <p>{birth.place} · {birth.timezone}</p>
+        <p>Personal readings will appear here when calculations are connected.</p>
+      </div>}
     </section>
     <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>
   </main>;

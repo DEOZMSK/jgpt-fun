@@ -8,3 +8,19 @@
 .page h1 { font-size: clamp(28px, 6vw, 44px); margin-bottom: 12px; font-weight: 700; letter-spacing: -.045em; }
 .page p, .page footer { color: var(--muted); }
 .page footer { padding: 20px 0; font-size: 13px; text-align: center; }
+.birthForm { display: grid; gap: 16px; margin-top: 24px; text-align: left; }
+.birthForm label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
+.birthForm input:not([type="checkbox"]) { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.birthForm p, .birthForm details { font-size: 14px; line-height: 1.5; }
+.birthForm details p { margin-top: 6px; }
+.birthForm summary { cursor: pointer; }
+.birthTimeFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.birthForm .confirmation { display: flex; align-items: flex-start; gap: 8px; }
+.confirmation input { margin-top: .23em; }
+.primary { background: var(--ink); color: var(--canvas); }
+.primary:disabled { opacity: .5; }
+.birthForm .error { color: #a62020; }
+.timezone { margin-top: -8px; }
+.savedProfile { display: grid; gap: 8px; margin-top: 24px; }
+.savedProfile h2 { font-weight: 700; }
+@media (max-width: 420px) { .birthTimeFields { grid-template-columns: 1fr; } }

@@ -13,7 +13,7 @@ export default async function CrmPage() {
     {!directory && <p>Список контактов временно недоступен.</p>}
     {directory?.contacts.length === 0 && <p>Подтверждённые контакты появятся после входа пользователей в чат.</p>}
     {directory && directory.contacts.length > 0 && <ul>{directory.contacts.map((contact) =>
-      <li key={contact.pathname} className="break-all">{contact.email}</li>)}</ul>}
+      <li key={contact.key} className="break-all"><Link href={`/admin/crm/${contact.key}`} prefetch={false}>{contact.email}</Link></li>)}</ul>}
     {directory?.hasMore && <p>Показаны первые 100 записей.</p>}
   </main>;
 }
