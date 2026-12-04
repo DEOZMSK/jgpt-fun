@@ -37,8 +37,12 @@ Clearing browser data loses the collection. No import or synchronization is incl
 2. Set `NEXT_PUBLIC_DESCOPE_PROJECT_ID` and optionally `JGPT_FUN_AUTH_FLOW_ID`.
    Log in with the intended owner and set `JGPT_FUN_OWNER_USER_ID` to that account's
    immutable Descope user ID in the Preview environment. This is server-side only.
-3. To display contacts in the app, use a project-scoped, read-only management
-   key in `JGPT_FUN_CRM_READ_KEY`. Descope's user directory is the source of truth.
+3. Connect a dedicated **private** Vercel Blob store to Preview for the CRM.
+   The server uses the signed-in user's Descope profile and only records an
+   email when Descope confirms it belongs to that account and is verified.
+   Each account has one contact, synchronized whenever it opens the chat.
+   Existing users enter the CRM after their next chat visit. For a data removal
+   request, remove the account in Descope and its contact from the private store.
    Login does not grant marketing consent. No message history or birth data is
    collected in this preview.
 4. Verify Google and email OTP with test accounts. Check that the owner can

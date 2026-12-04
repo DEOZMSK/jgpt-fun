@@ -1,10 +1,20 @@
+import descope from "@descope/node-sdk";
+import { cookies } from "next/headers";
 import Link from "next/link";
-import { requireLabUser } from "../../lib/lab-auth";
+import { after } from "next/server";
+import { contactsConfigured, syncVerifiedContact } from "../../lib/crm-contacts";
+import { authProjectId, requireLabUser } from "../../lib/lab-auth";
 import { SignOut } from "./SignOut";
 import styles from "./chat.module.css";
 
 export default async function ChatPage() {
   const user = await requireLabUser();
+  if (contactsConfigured()) {
+    const refreshToken = (await cookies()).get(descope.RefreshTokenCookieName)?.value;
+    if (refreshToken && refreshToken.length <= 4096) {
+      after(() => syncVerifiedContact(authProjectId(), user.id, refreshToken));
+    }
+  }
 
   return <main className={styles.page}>
     <header>

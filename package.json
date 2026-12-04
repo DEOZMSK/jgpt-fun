@@ -18,8 +18,9 @@
   "dependencies": {
     "@descope/nextjs-sdk": "0.17.3",
     "@descope/node-sdk": "2.8.0",
+    "@vercel/blob": "2.4.0",
     "luxon": "3.7.2",
-    "next": "16.3.3",
+    "next": "16.4.5",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "sweph": "2.10.3-8"
@@ -31,7 +32,7 @@
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.4.16",
     "eslint": "^9.39.2",
-    "eslint-config-next": "16.3.3",
+    "eslint-config-next": "16.4.5",
     "postcss": "8.5.25",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.23.1",
@@ -39,6 +40,6 @@
   },
   "overrides": {
     "postcss": "8.5.25",
-    "sharp": "0.35.4"
+    "sharp": "0.35.5"
   }
 }
