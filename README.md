@@ -62,8 +62,23 @@ profiles use the private `birth-profiles/v1/` prefix and the same hashed account
 key as contacts. The signed-in account can prepare its calculation using its
 saved profile. Only readiness is returned to the browser. Natal, D9 and
 Vimshottari facts are stored privately under `reading-facts/v1/`, partitioned by
-account key and calculation input/version. The preview does not generate
-interpretations, take payments or store chat messages.
+account key and calculation input/version.
+
+### Closed reading preview
+
+Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel Preview for
+`release/jgpt-fun-sign-in`. The feature requires a verified owner session and
+a prepared chart. The server sends the question, selected D1 and D9 facts,
+and the active Vimshottari periods to GPT-5.4 mini. The birth profile, CRM
+fields and account ID are absent from the model request. The model has no
+tools, and references shown in the UI are resolved against the supplied facts.
+The app does not retain questions or answers or take payments.
+
+Questions are limited to 500 characters. Each OpenAI request has a 650-token
+output cap. The private Blob store reserves at most eight attempts in
+`reading-preview/v1/attempts/` across deployments pointing to that store.
+Ambiguous and failed provider calls consume a slot. Public production does
+not use the preview credential.
 
 ## Calculations and delivery
 

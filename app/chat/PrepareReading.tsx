@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { AskReading } from "./AskReading";
 import styles from "./chat.module.css";
 
-export function PrepareReading({ alreadyPrepared }: { alreadyPrepared: boolean }) {
+export function PrepareReading({ alreadyPrepared, preview }: {
+  alreadyPrepared: boolean;
+  preview: "enabled" | "unavailable" | "closed";
+}) {
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -23,7 +27,12 @@ export function PrepareReading({ alreadyPrepared }: { alreadyPrepared: boolean }
     } finally { setBusy(false); }
   }
 
-  if (alreadyPrepared || prepared) return <p role="status">Your birth chart calculation is ready. Personal readings are coming later.</p>;
+  if (alreadyPrepared || prepared) return <>
+    <p role="status">Your birth chart calculation is ready.</p>
+    {preview === "enabled" && <AskReading />}
+    {preview === "unavailable" && <p>Personal readings are unavailable in this preview.</p>}
+    {preview === "closed" && <p>Personal readings are in a closed preview.</p>}
+  </>;
   return <>
     <button type="button" className={styles.primary} onClick={prepare} disabled={busy}>
       {busy ? "Calculating…" : "Prepare birth chart"}

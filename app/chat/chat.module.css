@@ -26,4 +26,15 @@
 .positionChoice legend { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
 .savedProfile { display: grid; gap: 8px; margin-top: 24px; }
 .savedProfile h2 { font-weight: 700; }
+.reading { display: grid; gap: 16px; margin-top: 14px; text-align: left; overflow-wrap: anywhere; }
+.reading form { display: grid; gap: 8px; }
+.reading label, .reading h3 { font-weight: 600; }
+.reading textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: vertical; }
+.reading form p { font-size: 13px; }
+.reading button { justify-self: start; }
+.reading article { display: grid; gap: 12px; border-bottom: 1px solid var(--line); padding: 4px 0 16px; }
+.reading details { font-size: 14px; }
+.reading summary { cursor: pointer; }
+.reading ul { list-style: disc; padding-left: 20px; margin-top: 4px; }
+.reading .answer { white-space: pre-wrap; line-height: 1.6; color: var(--ink); }
 @media (max-width: 420px) { .birthTimeFields { grid-template-columns: 1fr; } }

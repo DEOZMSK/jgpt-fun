@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { BlobNotFoundError, head, put } from "@vercel/blob";
+import { BlobNotFoundError, get, head, put } from "@vercel/blob";
 import { ASTROLOGY_VERSION } from "./astrology/contracts";
+import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { ChatBirth } from "./chat-birth";
 import type { calculateChatReadingFacts } from "./chat-reading-calculation";
+import { privateRead } from "./lab-storage";
 
 function readingPath(accountKey: string, birth: ChatBirth) {
   if (!/^[a-f0-9]{64}$/.test(accountKey)) throw new Error("Invalid storage key");
@@ -19,6 +21,32 @@ export async function hasChatReading(accountKey: string, birth: ChatBirth) {
     if (error instanceof BlobNotFoundError) return false;
     throw error;
   }
+}
+
+export async function readChatReading(accountKey: string, birth: ChatBirth): Promise<unknown> {
+  const result = await get(readingPath(accountKey, birth), privateRead);
+  if (result?.statusCode !== 200) return null;
+  return JSON.parse(await readBoundedUtf8Stream(result.stream, 128 * 1024));
+}
+
+/** A fixed, deployment-independent cap for the closed test. Failed calls also use a slot. */
+export async function reserveReadingAttempt() {
+  for (let slot = 1; slot <= 8; slot++) {
+    const path = `reading-preview/v1/attempts/${slot}`;
+    try {
+      await put(path, "reserved", {
+        access: "private", addRandomSuffix: false, allowOverwrite: false,
+      });
+      return true;
+    } catch (error) {
+      try {
+        await head(path);
+      } catch {
+        throw error;
+      }
+    }
+  }
+  return false;
 }
 
 export async function saveChatReading(accountKey: string, birth: ChatBirth, facts: ReturnType<typeof calculateChatReadingFacts>) {

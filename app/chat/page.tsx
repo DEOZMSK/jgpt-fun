@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { formatHistoricalOffset } from "../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
+import { readingPreviewKey } from "../../lib/chat-interpretation";
 import { hasChatReading } from "../../lib/chat-reading-storage";
 import { syncVerifiedContact } from "../../lib/crm-contacts";
 import { authProjectId, requireLabUser } from "../../lib/lab-auth";
@@ -54,7 +55,8 @@ export default async function ChatPage() {
         <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
         {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-        <PrepareReading alreadyPrepared={readingPrepared} />
+        <PrepareReading alreadyPrepared={readingPrepared}
+          preview={user.owner ? (readingPreviewKey() ? "enabled" : "unavailable") : "closed"} />
       </div>}
     </section>
     <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>
