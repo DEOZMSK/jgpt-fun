@@ -33,8 +33,8 @@ test("uses real D1 and D9 facts and follows an exact Vimshottari boundary", () =
   assert.equal(evidence.D1.find((fact) => fact.planet === "Moon")?.nakshatra, result.planets.find((planet) => planet.name === "Moon")?.nakshatra);
   assert.equal(evidence.D9.find((fact) => fact.planet === "Jupiter")?.house, result.facts.vargas.D9.find((fact) => fact.name === "Jupiter")?.house);
   assert.deepEqual(evidence.currentVimshottari, [
-    { id: "Mahadasha", lord: major.lord, endsOnUtc: major.end.slice(0, 10) },
-    { id: "Antardasha", lord: children[1].lord, endsOnUtc: children[1].end.slice(0, 10) },
+    { id: "Mahadasha", lord: major.lord, startsOnUtc: major.start.slice(0, 10), endsOnUtc: major.end.slice(0, 10) },
+    { id: "Antardasha", lord: children[1].lord, startsOnUtc: children[1].start.slice(0, 10), endsOnUtc: children[1].end.slice(0, 10) },
   ]);
   assert.deepEqual(interpretationEvidence(stored, new Date(stored.vimshottari.periods.at(-1)!.end)).currentVimshottari, []);
 });
@@ -94,6 +94,8 @@ test("sends only question, limited context and evidence, then resolves citations
     assert.equal(body.store, false);
     assert.equal(body.max_output_tokens, 650);
     assert.equal(body.tools, undefined);
+    assert.deepEqual(body.text.format.schema.properties.references.items.enum,
+      [...evidence.D1, ...evidence.D9, ...evidence.currentVimshottari].map((fact) => fact.id));
     assert.deepEqual(JSON.parse(body.input), { question, previousTurns, chartFacts: evidence });
     for (const sensitive of [stored.birth.utc, stored.birth.place, stored.accountId, chartKey, firstId, '"birthBalance"', '"latitude"', '"longitude"']) {
       assert.ok(!body.input.includes(sensitive));
@@ -110,4 +112,8 @@ test("rejects unknown evidence references and incomplete provider output", async
     mockResponse("Unusable interpretation.", ["D10-Mars"])), /Unknown reading reference/);
   await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
     Response.json({ status: "incomplete" })), /No complete reading/);
+  await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
+    Response.json({ error: { code: "insufficient_quota", message: "private provider text" } }, { status: 429 })), {
+    status: 429, category: "insufficient_quota", message: "Reading provider unavailable",
+  });
 });

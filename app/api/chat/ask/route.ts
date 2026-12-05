@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/bounded-request-body";
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { acquireChatThread, readChatHistory, saveReadingTurn } from "../../../../lib/chat-history-storage";
-import { askForInterpretation, interpretationEvidence, readingPreviewKey } from "../../../../lib/chat-interpretation";
+import { askForInterpretation, interpretationEvidence, ReadingProviderError, readingPreviewKey } from "../../../../lib/chat-interpretation";
 import { chatReadingFingerprint, readChatReading, reserveReadingAttempt } from "../../../../lib/chat-reading-storage";
 import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, type StoredReadingTurn } from "../../../../lib/chat-thread";
 import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
@@ -33,6 +33,7 @@ export async function POST(request: Request) {
   const release = acquireCalculation(request);
   if (!release) return reply("rate_limited", 429);
   let unlock: (() => Promise<void>) | null = null;
+  let phase: "request" | "input_facts" | "history" | "reserve" | "interpretation" | "save" = "request";
   try {
     let input: ReturnType<typeof parseReadingRequest>;
     try {
@@ -42,11 +43,13 @@ export async function POST(request: Request) {
       throw error;
     }
     if (!input) return reply("invalid_input", 400);
+    phase = "input_facts";
     const birth = await readChatBirth(key);
     if (!birth) return reply("profile_required", 409);
     const facts = await readChatReading(key, birth);
     if (!facts) return reply("calculation_required", 409);
     const evidence = interpretationEvidence(facts, new Date());
+    phase = "history";
     unlock = await acquireChatThread(key);
     if (!unlock) return reply("in_progress", 409);
     const turns = await readChatHistory(key);
@@ -56,12 +59,18 @@ export async function POST(request: Request) {
     if (state === "invalid") return reply("invalid_input", 400);
 
     const chartKey = chatReadingFingerprint(birth);
+    phase = "reserve";
     if (!await reserveReadingAttempt(access)) return reply("preview_limit_reached", 429);
+    phase = "interpretation";
     const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
     const turn = { id: input.id, at: new Date().toISOString(), question: input.question, chartKey, ...answer };
+    phase = "save";
     await saveReadingTurn(key, turn);
     return reply("answered", 200, [...turns, turn]);
-  } catch {
+  } catch (error) {
+    // Never log provider responses, exception messages, or account and chart data.
+    const provider = error instanceof ReadingProviderError ? { status: error.status, category: error.category } : undefined;
+    console.warn("reading_unavailable", { phase, provider });
     return reply("reading_unavailable", 503);
   } finally {
     await unlock?.();
