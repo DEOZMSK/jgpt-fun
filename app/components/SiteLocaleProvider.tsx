@@ -8,11 +8,12 @@ const LocaleContext = createContext<SiteLocale>("ru");
 
 export function SiteLocaleProvider({ locale, children }: { locale: SiteLocale; children?: ReactNode }) {
   const pathname = usePathname();
-  const currentLocale = pathname ? getSiteLocale(pathname) : locale;
+  const currentLocale = pathname && /^\/(ru|en)(\/|$)/.test(pathname) ? getSiteLocale(pathname) : locale;
   useEffect(() => {
     document.documentElement.lang = currentLocale;
     const path = stripSiteLocale(pathname || "/");
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
+    const entry = path === "/" || path === "/auth";
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", entry ? "#000000" : "#ffffff");
     // These client workspaces switch presentation without discarding private form state.
     if (path === "/astrology" || path.startsWith("/astrology/")) {
       document.title = (currentLocale === "en" ? "Astrology workspace" : "Астрологическая мастерская") + " — JGPT-FUN";

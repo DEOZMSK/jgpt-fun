@@ -1,0 +1,42 @@
+.page { display: grid; grid-template-rows: auto 1fr auto; min-height: 100dvh; padding: 0 clamp(18px, 4vw, 64px); }
+.page header, .page nav { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.page header { justify-content: space-between; min-height: 68px; border-bottom: 1px solid var(--line); }
+.page header div { font-weight: 700; }
+.page nav { font-size: 14px; }
+.page button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.page section { align-self: center; max-width: 550px; margin-inline: auto; padding: 24px 0; text-align: center; }
+.page h1 { font-size: clamp(28px, 6vw, 44px); margin-bottom: 12px; font-weight: 700; letter-spacing: -.045em; }
+.page p, .page footer { color: var(--muted); }
+.page footer { padding: 20px 0; font-size: 13px; text-align: center; }
+.birthForm { display: grid; gap: 16px; margin-top: 24px; text-align: left; }
+.birthForm label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
+.birthForm input:not([type="checkbox"]):not([type="radio"]), .birthForm select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.birthForm p, .birthForm details { font-size: 14px; line-height: 1.5; }
+.birthForm details p { margin-top: 6px; }
+.birthForm summary { cursor: pointer; }
+.birthTimeFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.birthForm .confirmation { display: flex; align-items: flex-start; gap: 8px; }
+.confirmation input { margin-top: .23em; }
+.primary { background: var(--ink); color: var(--canvas); }
+.primary:disabled { opacity: .5; }
+.birthForm .error { color: #a62020; }
+.birthLocation { display: grid; gap: 10px; }
+.birthLocation > button { justify-self: start; }
+.positionChoice { display: grid; gap: 8px; }
+.positionChoice legend { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.savedProfile { display: grid; gap: 8px; margin-top: 24px; }
+.savedProfile h2 { font-weight: 700; }
+.reading { display: grid; gap: 16px; margin-top: 14px; text-align: left; overflow-wrap: anywhere; }
+.history { display: grid; gap: 16px; }
+.reading time { color: var(--muted); font-size: 13px; }
+.reading form { display: grid; gap: 8px; }
+.reading label, .reading h3 { font-weight: 600; }
+.reading textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: vertical; }
+.reading form p { font-size: 13px; }
+.reading button { justify-self: start; }
+.reading article { display: grid; gap: 12px; border-bottom: 1px solid var(--line); padding: 4px 0 16px; }
+.reading details { font-size: 14px; }
+.reading summary { cursor: pointer; }
+.reading ul { list-style: disc; padding-left: 20px; margin-top: 4px; }
+.reading .answer { white-space: pre-wrap; line-height: 1.6; color: var(--ink); }
+@media (max-width: 420px) { .birthTimeFields { grid-template-columns: 1fr; } }

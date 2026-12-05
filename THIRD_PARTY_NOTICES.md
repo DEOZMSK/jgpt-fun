@@ -15,3 +15,6 @@
   their respective license and copyright files in the npm packages. See the pinned
   package-lock.json for exact sources and integrity. No fonts or photographs from
   Astro.Expert or JHora are included. The app icon is original SVG markup.
+- Descope Next.js and Node.js SDKs retain the MIT terms and copyright notices
+  distributed with the pinned npm packages. Hosted authentication is configured
+  independently of the licensed calculation code.

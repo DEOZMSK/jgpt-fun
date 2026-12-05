@@ -1,7 +1,7 @@
 /** Same-origin browser requests only. Never trust a client-supplied destination. */
 export function allowedLabRequest(request: Request, readOnly=false): boolean {
  const hosts=new Set(['jgpt.fun','www.jgpt.fun','jgpt-fun.vercel.app']);
- for(const key of ['VERCEL_URL','VERCEL_PROJECT_PRODUCTION_URL']) {const host=process.env[key];if(host&&/^[a-z0-9-]+\.vercel\.app$/.test(host))hosts.add(host);}
+ for(const key of ['VERCEL_URL','VERCEL_BRANCH_URL','VERCEL_PROJECT_PRODUCTION_URL']) {const host=process.env[key];if(host&&/^[a-z0-9-]+\.vercel\.app$/.test(host))hosts.add(host);}
  if(process.env.NODE_ENV!=='production'||!process.env.VERCEL)hosts.add('127.0.0.1:3110');
  const url=new URL(request.url),host=request.headers.get('host')||url.host;
  if(!hosts.has(host))return false;

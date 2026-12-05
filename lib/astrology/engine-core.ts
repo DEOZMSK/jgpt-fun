@@ -1,6 +1,6 @@
 import * as sweph from "sweph";
 import { DateTime } from "luxon";
-import { ASTROLOGY_VERSION, VARGAS, normalizeBirthInput, type CurrentAstrologyCalculation, type Varga } from "./contracts";
+import { ASTROLOGY_VERSION, VARGAS, normalizeBirthInput, type CurrentAstrologyCalculation, type NormalizedBirth, type Varga } from "./contracts";
 import { divisionalLongitude, lunarPanchanga, nakshatraAt, normalizeDegrees, vimshottariPeriods } from "./jyotish";
 
 import { astronomyTime } from "./time-scales";
@@ -11,13 +11,17 @@ import { yoginiDasha } from "./yogini";
 import { initializeEngine } from "./swiss-runtime";
 import { lahiriPositions } from "./positions-core";
 
-// One synchronous critical section: no await, mutable request-specific sidereal
-// settings, worker threads, remote services or stored personal data.
 export function calculateAstrology(input: unknown): CurrentAstrologyCalculation {
   const birth = normalizeBirthInput(input);
+  return calculateResolvedAstrology(birth, (input as Record<string, unknown>).utcOffsetMinutes != null);
+}
+
+// Internal entry point for a resolved birth instant. Callers validate civil time first.
+// Keep the Swiss sidereal changes in one synchronous critical section.
+export function calculateResolvedAstrology(birth: NormalizedBirth, explicitOffset: boolean): CurrentAstrologyCalculation {
   initializeEngine();
   const c = sweph.constants;
-  const time = astronomyTime(birth, (input as Record<string, unknown>).utcOffsetMinutes != null);
+  const time = astronomyTime(birth, explicitOffset);
   const julianDay = time.jdUT1;
   const dashaFlags = c.SEFLG_SWIEPH | c.SEFLG_SPEED | c.SEFLG_TRUEPOS;
   const { ascendant, planets, ayanamshaDegrees } = lahiriPositions(time, birth);

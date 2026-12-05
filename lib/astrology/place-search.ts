@@ -87,13 +87,32 @@ export function searchPlaceCatalog(catalog: PlaceCatalog, query: string, languag
     if (rank < 2) matches.push({ place, rank, alias });
   }
   matches.sort((a, b) => a.rank - b.rank || b.place.population - a.place.population || a.place.id - b.place.id);
-  return matches.slice(0, MAX_RESULTS).map(({ place, alias }) => {
-    const name = language === "ru" && cyrillic.test(alias) ? alias : language === "en" ? place.asciiName : place.name;
-    const country = countryName(place.countryCode, language);
-    const admin = place.normalizedAliases.includes(normalize(place.admin)) ? "" : place.admin;
-    return { id: place.id, name, label: Array.from(new Set([name, admin, country].filter(Boolean))).join(", "), country,
-      latitude: place.latitude, longitude: place.longitude, timezone: place.timezone };
-  });
+  return matches.slice(0, MAX_RESULTS).map(({ place, alias }) => describePlace(place, language, alias));
+}
+
+function describePlace(place: CatalogPlace, language: PlaceSearchLanguage, alias = ""): PlaceSearchResult {
+  const name = language === "ru" && cyrillic.test(alias) ? alias : language === "en" ? place.asciiName : place.name;
+  const country = countryName(place.countryCode, language);
+  const admin = place.normalizedAliases.includes(normalize(place.admin)) ? "" : place.admin;
+  return { id: place.id, name, label: Array.from(new Set([name, admin, country].filter(Boolean))).join(", "), country,
+    latitude: place.latitude, longitude: place.longitude, timezone: place.timezone };
+}
+
+export function nearbyPlaceCatalog(catalog: PlaceCatalog, latitude: number, longitude: number) {
+  const radians = Math.PI / 180;
+  const kmRadius = 80;
+  const earthRadius = 6371;
+  const matches: { place: CatalogPlace; distanceKm: number }[] = [];
+  for (const place of catalog) {
+    const latitudeDelta = (place.latitude - latitude) * radians;
+    if (Math.abs(latitudeDelta) * earthRadius > kmRadius) continue;
+    const longitudeDelta = (place.longitude - longitude) * radians;
+    const haversine = Math.sin(latitudeDelta / 2) ** 2 + Math.cos(latitude * radians) * Math.cos(place.latitude * radians) * Math.sin(longitudeDelta / 2) ** 2;
+    const distanceKm = 2 * earthRadius * Math.asin(Math.sqrt(Math.min(1, haversine)));
+    if (distanceKm <= kmRadius) matches.push({ place, distanceKm });
+  }
+  return matches.sort((a, b) => a.distanceKm - b.distanceKm || a.place.id - b.place.id).slice(0, 3)
+    .map(({ place, distanceKm }) => ({ ...describePlace(place, "en"), distanceKm: Math.round(distanceKm * 10) / 10 }));
 }
 
 export type PlaceCatalogSource = "local" | "account";
@@ -120,8 +139,16 @@ async function loadCatalog(source: PlaceCatalogSource): Promise<PlaceCatalog> {
 
 export async function searchPlaces(query: string, language: PlaceSearchLanguage, source: PlaceCatalogSource = "local"): Promise<PlaceSearchResult[]> {
   parsePlaceSearch(query, language);
+  return searchPlaceCatalog(await placeCatalog(source), query, language);
+}
+
+async function placeCatalog(source: PlaceCatalogSource) {
   try {
     catalogs[source] ??= loadCatalog(source).catch(error => { delete catalogs[source]; throw error; });
-    return searchPlaceCatalog(await catalogs[source], query, language);
+    return await catalogs[source];
   } catch { throw new PlaceSearchError("places_unavailable"); }
+}
+
+export async function findNearbyAccountPlaces(latitude: number, longitude: number) {
+  return nearbyPlaceCatalog(await placeCatalog("account"), latitude, longitude);
 }

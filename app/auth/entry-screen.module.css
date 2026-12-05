@@ -1,0 +1,46 @@
+.page {
+  --entry-height: 100dvh;
+  box-sizing: border-box;
+  width: 100%; height: var(--entry-height); min-height: 260px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  align-items: center; gap: clamp(28px, 5vw, 100px);
+  padding: max(24px, env(safe-area-inset-top)) clamp(24px, 6vw, 112px) max(40px, env(safe-area-inset-bottom));
+  position: relative; overflow: hidden; background: #000; color: #fff; color-scheme: dark;
+}
+.wordmark { margin: 0; font-family: Arial, system-ui, sans-serif; font-weight: 800; font-size: clamp(70px, 11vw, 224px); line-height: .98; letter-spacing: -.075em; transition: font-size .4s ease; }
+.line { display: block; white-space: nowrap; }
+.line + .line { margin-top: .04em; }
+.cursor { display: inline-block; font-weight: 300; margin-left: .07em; opacity: 0; }
+.cursor[data-visible="true"] { animation: cursor 1.3s step-end infinite; }
+@keyframes cursor { 0%, 45% { opacity: 1; } 46%, 100% { opacity: 0; } }
+.panel { min-width: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #454545 #000; padding: 4px; opacity: 1; transition: opacity .35s ease; }
+.panel:focus { outline: none; }
+.page a:focus-visible, .page button:focus-visible, .page input:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+.page[data-entry-phase="intro"] { grid-template-columns: 1fr; }
+.page[data-entry-phase="intro"] .wordmark { font-size: clamp(86px, min(24vw, 32dvh), 440px); justify-self: center; }
+.page[data-entry-phase="intro"] .panel { position: absolute; visibility: hidden; opacity: 0; }
+.skip { position: absolute; inset: 0; z-index: 1; cursor: pointer; border: 0; background: transparent; }
+.skip:focus-visible { outline-offset: -8px !important; }
+.noScript { position: absolute; bottom: 10px; font-size: 14px; }
+.signIn { display: grid; gap: 14px; }
+.signIn h2 { font-size: clamp(24px, 2.4vw, 30px); font-weight: 600; line-height: 1.2; letter-spacing: -.04em; }
+.signIn p { color: #b6b6b6; font-size: 14px; line-height: 1.6; }
+.signIn footer { display: flex; gap: 16px; flex-wrap: wrap; color: #b6b6b6; font-size: 13px; }
+.notice { padding: 12px 14px; border-left: 2px solid #737373; background: #121212; }
+
+
+@media (max-width: 900px) {
+  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 24px; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(42px, env(safe-area-inset-bottom)); }
+  .wordmark { font-size: clamp(50px, min(19vw, 11dvh), 120px); justify-self: center; width: min(100%, 400px); }
+  .panel { width: 100%; max-width: 400px; justify-self: center; align-self: stretch; }
+  .page[data-entry-phase="intro"] { grid-template-rows: 1fr; }
+  .page[data-entry-phase="intro"] .wordmark { font-size: min(24vw, 24dvh); width: auto; }
+}
+@media (max-height: 560px) and (max-width: 900px) {
+  .page { gap: 12px; padding-top: 14px; }
+  .wordmark { font-size: clamp(32px, 8dvh, 50px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordmark, .panel { transition: none; }
+  .cursor[data-visible="true"] { animation: none; opacity: 1; }
+}

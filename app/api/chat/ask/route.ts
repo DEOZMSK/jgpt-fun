@@ -1,0 +1,70 @@
+import { NextResponse } from "next/server";
+import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/bounded-request-body";
+import { readChatBirth } from "../../../../lib/chat-birth-storage";
+import { acquireChatThread, readChatHistory, saveReadingTurn } from "../../../../lib/chat-history-storage";
+import { askForInterpretation, interpretationEvidence, readingPreviewKey } from "../../../../lib/chat-interpretation";
+import { chatReadingFingerprint, readChatReading, reserveReadingAttempt } from "../../../../lib/chat-reading-storage";
+import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, type StoredReadingTurn } from "../../../../lib/chat-thread";
+import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
+import { acquireCalculation, allowedLabRequest } from "../../../../lib/lab-request";
+import { accountStorageKey, privateStorageConfigured } from "../../../../lib/lab-storage";
+import { readingPreviewAccess } from "../../../../lib/reading-preview-access";
+
+export const runtime = "nodejs";
+export const maxDuration = 45;
+
+function reply(code: string, status: number, turns?: readonly StoredReadingTurn[]) {
+  return NextResponse.json({ code, history: turns && visibleReadingTurns(turns) }, {
+    status, headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
+  });
+}
+
+export async function POST(request: Request) {
+  if (!allowedLabRequest(request)) return reply("forbidden", 403);
+  const user = await currentLabUser();
+  if (!user) return reply("sign_in_required", 401);
+  const key = accountStorageKey(authProjectId(), user.id);
+  const access = readingPreviewAccess(user.owner, key);
+  if (!access) return reply("preview_only", 403);
+  const providerKey = readingPreviewKey();
+  if (!providerKey || !privateStorageConfigured()) return reply("reading_unavailable", 503);
+  if (request.headers.get("content-type")?.split(";", 1)[0].trim() !== "application/json" ||
+      new URL(request.url).searchParams.size) return reply("invalid_input", 400);
+  const release = acquireCalculation(request);
+  if (!release) return reply("rate_limited", 429);
+  let unlock: (() => Promise<void>) | null = null;
+  try {
+    let input: ReturnType<typeof parseReadingRequest>;
+    try {
+      input = parseReadingRequest(JSON.parse(await readBoundedUtf8Stream(request.body, 4096)));
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof BoundedRequestBodyError) return reply("invalid_input", 400);
+      throw error;
+    }
+    if (!input) return reply("invalid_input", 400);
+    const birth = await readChatBirth(key);
+    if (!birth) return reply("profile_required", 409);
+    const facts = await readChatReading(key, birth);
+    if (!facts) return reply("calculation_required", 409);
+    const evidence = interpretationEvidence(facts, new Date());
+    unlock = await acquireChatThread(key);
+    if (!unlock) return reply("in_progress", 409);
+    const turns = await readChatHistory(key);
+    const state = readingRequestState(turns, input);
+    if (state === "replay") return reply("answered", 200, turns);
+    if (state === "stale") return reply("history_changed", 409, turns);
+    if (state === "invalid") return reply("invalid_input", 400);
+
+    const chartKey = chatReadingFingerprint(birth);
+    if (!await reserveReadingAttempt(access)) return reply("preview_limit_reached", 429);
+    const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
+    const turn = { id: input.id, at: new Date().toISOString(), question: input.question, chartKey, ...answer };
+    await saveReadingTurn(key, turn);
+    return reply("answered", 200, [...turns, turn]);
+  } catch {
+    return reply("reading_unavailable", 503);
+  } finally {
+    await unlock?.();
+    release();
+  }
+}

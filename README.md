@@ -1,13 +1,14 @@
 # JGPT-FUN
 
-An independent open Jyotish calculation laboratory, licensed **AGPL-3.0-or-later**.
-Professional natal and divisional charts, periods, transits and calendar tools,
-powered by the native Swiss Ephemeris engine. Each browser starts with an empty
-collection of charts, folders and notes.
+An independent open Jyotish application, licensed **AGPL-3.0-or-later**. The
+sign-in preview adds the English entry and a signed-in chat shell. The owner
+workspace retains natal and divisional charts, periods, transits and calendar
+tools powered by Swiss Ephemeris.
 
 ## Run
 
-Node.js 22, npm. No environment secrets are required.
+Node.js 22, npm. The build works without identity configuration. Local sign-in
+requires the dedicated Descope project. See `.env.example`.
 
 ```sh
 npm ci --ignore-scripts
@@ -21,10 +22,79 @@ npm start
 
 Open http://127.0.0.1:3110. For development use `npm run dev` instead of start;
 never run duplicate listeners.
-Public routes are `/ru/astrology` and `/en/astrology`. `/` opens the Russian home.
-The collection starts empty. Charts, folders, notes and versioned results live
+Public routes are `/`, `/auth` and `/privacy`. `/chat` requires a verified
+session. Owner routes are `/admin`, `/admin/crm` and `/ru/astrology` (with an
+optional English workspace at `/en/astrology`). The collection starts empty.
+Owner charts, folders, notes and versioned results live
 only in IndexedDB in this browser.
 Clearing browser data loses the collection. No import or synchronization is included.
+
+### Authentication
+
+1. Connect the dedicated Descope User Auth resource to JGPT-FUN.
+   Configure a sign-up-or-in flow with Google and email OTP, verified emails,
+   and the exact deployment origin. Treat preconfigured Google credentials as test-only.
+2. Set `NEXT_PUBLIC_DESCOPE_PROJECT_ID` and optionally `JGPT_FUN_AUTH_FLOW_ID`.
+   Log in with the intended owner and set `JGPT_FUN_OWNER_USER_ID` to that account's
+   immutable Descope user ID in the deployment environment. This is server-side only.
+3. Connect the dedicated **private** Vercel Blob store for the CRM, profiles and history.
+   The server uses the signed-in user's Descope profile and only records an
+   email when Descope confirms it belongs to that account and is verified.
+   Each account has one contact, synchronized whenever it opens the chat.
+   Existing users enter the CRM after their next chat visit. For a data removal
+   request, disable the account in Descope before removing its contact, birth
+   profile, reading facts and its `chat-history/v1/<account-key>/` objects from the
+   private store. Login does not grant marketing consent.
+4. Verify Google and email OTP with test accounts. Check that the owner can
+   reach the workshop and CRM, and that a separate signed-in visitor cannot
+   reach either route or use the owner calculation API. Verify sign-out.
+
+The chat collects one exact birth profile per account. The server uses the
+bundled GeoNames catalog for city search and nearby-place suggestions. A nearby
+city provides a time-zone reference for pasted coordinates. The user can confirm
+the exact point or explicitly use the selected city's coordinates instead. The
+app shows applicable IANA offsets on the birth date and accepts a separately
+verified historical offset. An independently verified offset is required for
+dates before 1970, or when the database cannot resolve the position and time.
+The canonical UTC instant and local civil details are stored separately.
+Uncertain details leave the profile unsaved.
+CRM links to each contact's profile for the owner. Birth
+profiles use the private `birth-profiles/v1/` prefix and the same hashed account
+key as contacts. The signed-in account can prepare its calculation using its
+saved profile. Only readiness is returned to the browser. Natal, D9 and
+Vimshottari facts are stored privately under `reading-facts/v1/`, partitioned by
+account key and calculation input/version.
+
+### Closed reading pilot
+
+Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel as a server
+secret. Use `JGPT_FUN_ENABLE_PRODUCTION_READINGS=true` to run the same bounded
+pilot on Production. The feature requires a prepared chart under the
+verified owner account or the one invited test account. Set
+`JGPT_FUN_PILOT_ACCOUNT_KEY` to the dedicated tester's account key, available
+in that contact's owner CRM detail path. Scope it to the intended environment.
+The invitation grants readings only. The tester's own chat history
+is still readable by that account if the invitation is removed.
+
+The server sends the question, up to three recent exchanges
+for that account and chart, selected D1 and D9 facts, and the active Vimshottari
+periods to GPT-5.4 mini. Prior replies are context, and current chart facts
+remain the source of calculation evidence. The birth profile, CRM
+fields and account ID are absent from the model request. The model has no
+tools, and references shown in the UI are resolved against the supplied facts.
+Completed exchanges and their calculation references are written to private
+Blob with a 365-day TTL and restored after sign-in on another device. History
+starts with this release. The app does not take payments.
+
+Questions are limited to 500 characters. Each OpenAI request has a 650-token
+output cap. A conditional per-account Blob lease serializes submissions. A
+retry with the same turn ID returns the already saved exchange instead of
+using another model request. A stale device receives the updated history
+before it can submit a follow-up. The private Blob store reserves at most eight attempts in
+`reading-preview/v1/attempts/` across deployments pointing to that store.
+When a pilot is configured, the first six are available to the owner and the
+last two are available to the invited account. Slots already used by this
+store remain spent. Ambiguous and failed provider calls consume a slot.
 
 ## Calculations and delivery
 
@@ -35,10 +105,11 @@ server-side Node function using sweph 2.10.3-8. It has bounded JSON input, valid
 methods, same-origin checks, per-instance request admission and no birth-data logs.
 Request admission is not a distributed quota; platform limits remain relevant.
 
-Vercel project `jgpt-fun`. Production branch `main`;
-only `main` and intentional `release/**` branches deploy. PR CI runs checks on Linux
-without a preview deployment. The UI source link points to the deployed Git SHA.
-Intended primary domain: https://jgpt.fun; www redirects to the apex.
+Vercel project `jgpt-fun`. Routine releases go through `main` to Production.
+The Git deployment configuration also supports intentional `release/**` branches.
+PR CI runs checks on Linux. The UI source link points to the deployed Git SHA.
+Application origin: https://jgpt-fun.vercel.app. The previous custom domain
+currently serves a separate site.
 No offline caching of personal pages or server responses is enabled.
 
 ## License and contributions

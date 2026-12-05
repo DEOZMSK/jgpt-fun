@@ -4,7 +4,7 @@ import type { AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import styles from "./workspace.module.css";
 
 export type CityChoice = { id: number; name: string; label: string; country: string; latitude: number; longitude: number; timezone: string };
-export function CitySearch({ value, locale, disabled, onChange, onSelect, label }: { value: string; locale: AstrologyLocale; disabled: boolean; onChange: (value: string) => void; onSelect: (city: CityChoice) => void; label?: string }) {
+export function CitySearch({ value, locale, disabled, onChange, onSelect, label, scope = "workshop" }: { value: string; locale: AstrologyLocale; disabled: boolean; onChange: (value: string) => void; onSelect: (city: CityChoice) => void; label?: string; scope?: "workshop" | "account" }) {
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
   const listId = useId(), [open, setOpen] = useState(false), [active, setActive] = useState(-1);
   const [result, setResult] = useState<{ query: string; status: "loading" | "ready" | "error"; places: CityChoice[] }>({ query: "", status: "ready", places: [] });
@@ -17,7 +17,7 @@ export function CitySearch({ value, locale, disabled, onChange, onSelect, label 
       setResult({ query, status: "loading", places: [] });
       deadline = setTimeout(() => { setResult({ query, status: "error", places: [] }); abort.abort(); }, 20_000);
       try {
-        const endpoint = "/api/astrology/places";
+        const endpoint = scope === "account" ? "/api/chat/places" : "/api/astrology/places";
         const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}&language=${locale}`, { signal: abort.signal, cache: "no-store", credentials: "same-origin" });
         if (!response.ok) throw new Error("city_lookup_unavailable");
         const body = await response.json() as { places?: CityChoice[] };
@@ -27,7 +27,7 @@ export function CitySearch({ value, locale, disabled, onChange, onSelect, label 
       finally { clearTimeout(deadline); }
     }, 250);
     return () => { clearTimeout(timer); clearTimeout(deadline); abort.abort(); };
-  }, [query, open, disabled, locale]);
+  }, [query, open, disabled, locale, scope]);
   const places = result.query === query ? result.places : [];
   const choose = (city: CityChoice) => { onSelect(city); setOpen(false); setActive(-1); };
   return <div className={styles.citySearch} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
@@ -39,7 +39,7 @@ export function CitySearch({ value, locale, disabled, onChange, onSelect, label 
       }} />
     </label>
     {shown && <div className={styles.cityResults}>
-      {result.query !== query || result.status === "loading" ? <p role="status">{t("Finding cities…", "Ищем города…")}</p> : result.status === "error" ? <p role="status">{t("City lookup is unavailable. You can enter coordinates and a time zone manually below.", "Справочник сейчас недоступен. Ниже можно указать координаты и часовой пояс вручную.")}</p> : places.length === 0 ? <p role="status">{t("No matches. Try another spelling or enter the location manually.", "Совпадений нет. Попробуй другое название или укажи место вручную.")}</p> : <ul id={listId} role="listbox" aria-label={t("Matching cities", "Найденные города")}>{places.map((city, i) => <li role="presentation" key={city.id}><button id={`${listId}-${i}`} type="button" role="option" aria-selected={active === i} onClick={() => choose(city)}><strong>{city.name}</strong><span>{city.label}</span><small>{city.timezone}</small></button></li>)}</ul>}
+      {result.query !== query || result.status === "loading" ? <p role="status">{t("Finding cities…", "Ищем города…")}</p> : result.status === "error" ? <p role="status">{scope === "account" ? "City lookup is unavailable. Try again in a moment." : t("City lookup is unavailable. You can enter coordinates and a time zone manually below.", "Справочник сейчас недоступен. Ниже можно указать координаты и часовой пояс вручную.")}</p> : places.length === 0 ? <p role="status">{scope === "account" ? "No matches. Try another spelling or add the country after a comma." : t("No matches. Try another spelling or enter the location manually.", "Совпадений нет. Попробуй другое название или укажи место вручную.")}</p> : <ul id={listId} role="listbox" aria-label={t("Matching cities", "Найденные города")}>{places.map((city, i) => <li role="presentation" key={city.id}><button id={`${listId}-${i}`} type="button" role="option" aria-selected={active === i} onClick={() => choose(city)}><strong>{city.name}</strong><span>{city.label}</span><small>{city.timezone}</small></button></li>)}</ul>}
       <button type="button" className={styles.cityDismiss} onClick={() => setOpen(false)}>{t("Close suggestions", "Закрыть подсказки")}</button>
     </div>}
   </div>;

@@ -1,0 +1,45 @@
+"use client";
+
+import { useState } from "react";
+import type { ReadingTurn } from "../../lib/chat-thread";
+import { AskReading } from "./AskReading";
+import styles from "./chat.module.css";
+
+export function PrepareReading({ alreadyPrepared, history, preview }: {
+  alreadyPrepared: boolean;
+  history: ReadingTurn[] | null;
+  preview: "enabled" | "unavailable" | "closed";
+}) {
+  const [prepared, setPrepared] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function prepare() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/chat/prepare-reading", { method: "POST" });
+      const result = await response.json();
+      if (response.ok && result.code === "ready") setPrepared(true);
+      else if (response.status === 401) setMessage("Your session has expired. Sign in again to prepare your chart.");
+      else if (response.status === 429) setMessage("Wait a moment and try again.");
+      else setMessage("The calculation is temporarily unavailable. Please try again.");
+    } catch {
+      setMessage("The calculation is temporarily unavailable. Please try again.");
+    } finally { setBusy(false); }
+  }
+
+  const ready = alreadyPrepared || prepared;
+  return <>
+    {ready ? <p role="status">Your birth chart calculation is ready.</p> :
+      <button type="button" className={styles.primary} onClick={prepare} disabled={busy}>
+        {busy ? "Calculating…" : "Prepare birth chart"}
+      </button>}
+    {message && <p role="alert">{message}</p>}
+    {ready && preview === "unavailable" && <p>Personal readings are temporarily unavailable.</p>}
+    {ready && preview === "closed" && <p>Personal readings are currently available by invitation.</p>}
+    {history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
+    {history && ((ready && preview === "enabled") || history.length > 0) &&
+      <AskReading initialHistory={history} canAsk={ready && preview === "enabled"} />}
+  </>;
+}
