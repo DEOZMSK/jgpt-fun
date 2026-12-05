@@ -42,24 +42,28 @@ Clearing browser data loses the collection. No import or synchronization is incl
    email when Descope confirms it belongs to that account and is verified.
    Each account has one contact, synchronized whenever it opens the chat.
    Existing users enter the CRM after their next chat visit. For a data removal
-   request, disable the account in Descope before removing its contact and birth
-   profile from the private store. Login does not grant marketing consent.
+   request, disable the account in Descope before removing its contact, birth
+   profile and reading facts from the private store. Login does not grant marketing consent.
 4. Verify Google and email OTP with test accounts. Check that the owner can
    reach the workshop and CRM, and that a separate signed-in visitor cannot
    reach either route or use the owner calculation API. Verify sign-out.
 
 The chat collects one exact birth profile per account. The server uses the
-bundled GeoNames catalog for city search and nearby-place suggestions. Decimal
-or degrees/minutes/seconds coordinates are kept as entered numerically. The
+bundled GeoNames catalog for city search and nearby-place suggestions. A nearby
+city provides a time-zone reference for pasted coordinates. The user can confirm
+the exact point or explicitly use the selected city's coordinates instead. The
 app shows applicable IANA offsets on the birth date and accepts a separately
 verified historical offset. An independently verified offset is required for
 dates before 1970, or when the database cannot resolve the position and time.
-The canonical UTC instant and local civil details are stored separately for
-future engine-backed readings. Uncertain details leave the profile unsaved.
+The canonical UTC instant and local civil details are stored separately.
+Uncertain details leave the profile unsaved.
 CRM links to each contact's profile for the owner. Birth
 profiles use the private `birth-profiles/v1/` prefix and the same hashed account
-key as contacts. The preview does not calculate a reading, take payments or
-store chat messages.
+key as contacts. The signed-in account can prepare its calculation using its
+saved profile. Only readiness is returned to the browser. Natal, D9 and
+Vimshottari facts are stored privately under `reading-facts/v1/`, partitioned by
+account key and calculation input/version. The preview does not generate
+interpretations, take payments or store chat messages.
 
 ## Calculations and delivery
 

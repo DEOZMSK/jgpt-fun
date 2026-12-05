@@ -24,7 +24,7 @@ export default async function CrmBirthProfilePage({ params }: { params: Promise<
     {birth && <dl>
       <dt>Дата и местное время</dt><dd>{birth.date} · {birth.time}</dd>
       <dt>Место рождения</dt><dd>{birth.place}</dd>
-      {birth.coordinates && <><dt>Введённые координаты</dt><dd>{birth.coordinates.latitude}, {birth.coordinates.longitude}</dd></>}
+      {birth.coordinates && <><dt>Точные координаты рождения</dt><dd>{birth.coordinates.latitude}, {birth.coordinates.longitude}</dd></>}
       <dt>Смещение на дату рождения</dt>
       <dd>{birth.offsetSource === "manual" ? "Подтверждено вручную" : birth.timezone} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</dd>
     </dl>}

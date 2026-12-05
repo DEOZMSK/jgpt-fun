@@ -63,10 +63,42 @@ test("accepts decimal, DMS and combined map text and retains latitude and longit
   assert.equal(parseBirthCoordinates("91, 0"), null);
   assert.equal(parseBirthCoordinates("42°60'00\"N 74°37'00\"E"), null);
   assert.equal(parseBirthCoordinates(`40, 74 (${dms})`), null);
-  const saved = canonicalChatBirth(parseChatBirth({ ...input, placeId: null, cityQuery: undefined, coordinates: decimal, offsetSource: "manual", utcOffsetMinutes: 360 }), null);
+  const saved = canonicalChatBirth(parseChatBirth({ ...input, placeId: null, cityQuery: undefined, coordinates: decimal,
+    positionSource: "coordinates", exactCoordinates: true, offsetSource: "manual", utcOffsetMinutes: 360 }), null);
   assert.deepEqual({ latitude: saved.latitude, longitude: saved.longitude }, expected);
   assert.equal(saved.utc, "2000-06-12T04:30:00.000Z");
   assert.equal(saved.positionSource, "coordinates");
+});
+
+test("keeps the birth position independent of the nearby time-zone reference", () => {
+  const mapInput = { ...input, cityQuery: undefined, coordinates: "40.70123, -74.012345", positionSource: "coordinates" };
+  const suggestion = reviewChatTimeZone(parseChatBirth(mapInput, undefined, true), city);
+  assert.deepEqual(suggestion.position, { source: "coordinates", latitude: 40.70123, longitude: -74.012345 });
+  assert.equal(suggestion.timezone, city.timezone);
+  assert.throws(() => parseChatBirth(mapInput), { code: "uncertain_coordinates" });
+  assert.throws(() => parseChatBirth({ ...mapInput, exactCoordinates: "true" }), { code: "uncertain_coordinates" });
+  const exact = canonicalChatBirth(parseChatBirth({ ...mapInput, exactCoordinates: true }), city);
+  const approximate = canonicalChatBirth(parseChatBirth({ ...mapInput, positionSource: "city" }), city);
+  assert.deepEqual([exact.latitude, exact.longitude, exact.positionSource], [40.70123, -74.012345, "coordinates"]);
+  assert.deepEqual([approximate.latitude, approximate.longitude, approximate.positionSource], [city.latitude, city.longitude, "city"]);
+  assert.equal(exact.utc, approximate.utc);
+  assert.throws(() => parseChatBirth({ ...mapInput, positionSource: "city", placeId: null }), { code: "invalid_place" });
+  assert.throws(() => canonicalChatBirth(parseChatBirth({ ...mapInput, exactCoordinates: true }), null), { code: "invalid_place" });
+});
+
+test("the chart engine uses the chosen point and the saved UTC instant", async () => {
+  const { calculateChatReadingFacts } = await import("./chat-reading-calculation");
+  const mapInput = { ...input, cityQuery: undefined, coordinates: "40.70123, -74.012345", positionSource: "coordinates", exactCoordinates: true };
+  const exact = canonicalChatBirth(parseChatBirth(mapInput), city);
+  const approximate = canonicalChatBirth(parseChatBirth({ ...mapInput, positionSource: "city" }), city);
+  const exactFacts = calculateChatReadingFacts(exact);
+  const cityFacts = calculateChatReadingFacts(approximate);
+  assert.notEqual(exactFacts.natal.find((fact) => fact.name === "Lagna")?.longitude, cityFacts.natal.find((fact) => fact.name === "Lagna")?.longitude);
+  assert.deepEqual(exactFacts.vimshottari, cityFacts.vimshottari);
+
+  const manual = canonicalChatBirth(parseChatBirth({ ...mapInput, time: "09:30", offsetSource: "manual", utcOffsetMinutes: -300 }), city);
+  assert.equal(manual.utc, exact.utc);
+  assert.deepEqual(calculateChatReadingFacts(manual), exactFacts);
 });
 
 test("ranks nearby locations by distance and leaves distant points unresolved", () => {

@@ -5,10 +5,12 @@ import { after } from "next/server";
 import { formatHistoricalOffset } from "../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
+import { hasChatReading } from "../../lib/chat-reading-storage";
 import { syncVerifiedContact } from "../../lib/crm-contacts";
 import { authProjectId, requireLabUser } from "../../lib/lab-auth";
 import { accountStorageKey, privateStorageConfigured } from "../../lib/lab-storage";
 import { BirthProfileForm } from "./BirthProfileForm";
+import { PrepareReading } from "./PrepareReading";
 import { SignOut } from "./SignOut";
 import styles from "./chat.module.css";
 
@@ -16,6 +18,7 @@ export default async function ChatPage() {
   const user = await requireLabUser();
   const projectId = authProjectId();
   let birth: BirthSummary | null = null;
+  let readingPrepared = false;
   let profileAvailable = privateStorageConfigured();
   if (profileAvailable) {
     const refreshToken = (await cookies()).get(descope.RefreshTokenCookieName)?.value;
@@ -23,8 +26,10 @@ export default async function ChatPage() {
       after(() => syncVerifiedContact(projectId, user.id, refreshToken));
     }
     try {
-      const savedBirth = await readChatBirth(accountStorageKey(projectId, user.id));
+      const key = accountStorageKey(projectId, user.id);
+      const savedBirth = await readChatBirth(key);
       birth = savedBirth ? birthSummary(savedBirth) : null;
+      if (savedBirth) readingPrepared = await hasChatReading(key, savedBirth).catch(() => false);
     } catch { profileAvailable = false; }
   }
 
@@ -48,8 +53,8 @@ export default async function ChatPage() {
         <p>{birth.date} · {birth.time}</p>
         <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
-        {birth.coordinates && <p>{birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-        <p>Personal readings will appear here when calculations are connected.</p>
+        {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
+        <PrepareReading alreadyPrepared={readingPrepared} />
       </div>}
     </section>
     <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>

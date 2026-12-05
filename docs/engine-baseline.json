@@ -196,7 +196,9 @@
     },
     {
       "file": "lib/astrology/engine-core.ts",
-      "sha256": "58e33e6070302436b4a65fa620caf787b72b4102b7365ea42a7ca60ddc1a5fd5"
+      "sha256": "d5b821a0f713a4e0449dc6fb5116a201b958192a017b9ae2eb3fa9dc575022f3",
+      "initialSha256": "58e33e6070302436b4a65fa620caf787b72b4102b7365ea42a7ca60ddc1a5fd5",
+      "change": "2026-12-05: Expose a server entry point for an already resolved birth instant; the calculation body and numeric baseline are unchanged."
     },
     {
       "file": "lib/astrology/place-search.ts",

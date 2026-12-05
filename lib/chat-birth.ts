@@ -3,13 +3,13 @@ import { AstrologyInputError, normalizeBirthInput, type NormalizedBirth } from "
 import { findNearbyAccountPlaces, parsePlaceSearch, searchPlaces, type PlaceSearchResult } from "./astrology/place-search";
 import { parseBirthCoordinates } from "./birth-coordinates";
 
-const birthFields = new Set(["date", "time", "placeId", "cityQuery", "coordinates", "confirmed", "offsetSource", "utcOffsetMinutes"]);
+const birthFields = new Set(["date", "time", "placeId", "cityQuery", "coordinates", "positionSource", "exactCoordinates", "confirmed", "offsetSource", "utcOffsetMinutes"]);
 
 export function parseChatBirth(value: unknown, today = new Date().toISOString().slice(0, 10), review = false) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some((key) => !birthFields.has(key))) {
     throw new AstrologyInputError("invalid_input", "Check the birth details.");
   }
-  const { date, time, placeId, cityQuery, coordinates, confirmed, offsetSource, utcOffsetMinutes } = value as Record<string, unknown>;
+  const { date, time, placeId, cityQuery, coordinates, positionSource, exactCoordinates, confirmed, offsetSource, utcOffsetMinutes } = value as Record<string, unknown>;
   if (!review && confirmed !== true) throw new AstrologyInputError("uncertain_birth", "Confirm your exact birth time, birthplace and historical UTC offset.");
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < "1900-01-01" || date > today || !DateTime.fromISO(date, { zone: "UTC" }).isValid) {
     throw new AstrologyInputError("invalid_date", "Enter a birth date from 1900 to today.");
@@ -22,12 +22,15 @@ export function parseChatBirth(value: unknown, today = new Date().toISOString().
   if (coordinates !== undefined) {
     const point = parseBirthCoordinates(coordinates);
     if (!point || (placeId !== null && id === null) || cityQuery !== undefined) throw new AstrologyInputError("invalid_coordinates", "Check the pasted coordinates and location selection.");
-    return { ...draft, coordinates: point, cityQuery: null };
+    if (positionSource !== "coordinates" && positionSource !== "city") throw new AstrologyInputError("invalid_coordinates", "Choose the exact coordinates or a nearby city for the birth location.");
+    if (positionSource === "city" && id === null) throw new AstrologyInputError("invalid_place", "Choose which nearby city to use.");
+    if (!review && positionSource === "coordinates" && exactCoordinates !== true) throw new AstrologyInputError("uncertain_coordinates", "Confirm that the pasted coordinates identify your exact birthplace.");
+    return { ...draft, coordinates: point, cityQuery: null, positionSource } as const;
   }
-  if (id === null) throw new AstrologyInputError("invalid_place", "Choose your birthplace from the suggestions.");
+  if (id === null || positionSource !== undefined || exactCoordinates !== undefined) throw new AstrologyInputError("invalid_place", "Choose your birthplace from the suggestions.");
   try {
     const { query } = parsePlaceSearch(cityQuery, "en");
-    return { ...draft, coordinates: null, cityQuery: query };
+    return { ...draft, coordinates: null, cityQuery: query, positionSource: "city" as const };
   } catch {
     throw new AstrologyInputError("invalid_place", "Choose your birthplace from the suggestions.");
   }
@@ -55,7 +58,10 @@ export function reviewChatTimeZone(draft: BirthDraft, place: PlaceSearchResult |
   const local = timezone ? DateTime.fromISO(localTime, { zone: timezone }) : null;
   const offsets = local?.isValid && local.toFormat("yyyy-MM-dd'T'HH:mm:ss") === localTime
     ? local.getPossibleOffsets().map((time) => time.offset) : [];
-  return { timezone, offsets, requiresVerification: draft.date < "1970-01-01" };
+  const point = draft.positionSource === "coordinates" ? draft.coordinates : place;
+  if (!point) throw new AstrologyInputError("invalid_place", "Choose your birthplace from the suggestions.");
+  const position = { latitude: point.latitude, longitude: point.longitude, source: draft.positionSource };
+  return { timezone, offsets, position, requiresVerification: draft.date < "1970-01-01" };
 }
 
 export type BirthTimeZoneReview = ReturnType<typeof reviewChatTimeZone>;
@@ -70,8 +76,7 @@ export function canonicalChatBirth(draft: BirthDraft, place: PlaceSearchResult |
   if (!manual && (!review.timezone || review.requiresVerification)) {
     throw new AstrologyInputError("uncertain_timezone", "Enter the historical UTC offset from a reliable source before saving.");
   }
-  const point = draft.coordinates ?? place;
-  if (!point) throw new AstrologyInputError("invalid_place", "Choose your birthplace from the suggestions.");
+  const point = review.position;
   const label = place?.label ?? `${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)}`;
   const birth = normalizeBirthInput({
     date: draft.date,
@@ -90,7 +95,7 @@ export function canonicalChatBirth(draft: BirthDraft, place: PlaceSearchResult |
     utc: DateTime.fromISO(birth.utc).minus({ milliseconds: Math.round(offset * 60_000) }).toUTC().toISO()!,
     utcOffsetMinutes: offset,
   } : birth;
-  return { ...adjusted, placeId: draft.placeId, offsetSource: manual ? "manual" : "iana", positionSource: draft.coordinates ? "coordinates" : "city" };
+  return { ...adjusted, placeId: draft.placeId, offsetSource: manual ? "manual" : "iana", positionSource: point.source };
 }
 
 export function birthSummary(birth: ChatBirth) {
