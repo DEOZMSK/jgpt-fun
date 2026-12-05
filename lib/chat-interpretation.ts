@@ -2,6 +2,7 @@ import { ASTROLOGY_VERSION, NAKSHATRAS, SIGNS, type DashaPeriod } from "./astrol
 import { DASHA_LEVELS, DASHA_RULES, dashaChildren, periodAt } from "./astrology/dasha";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
 import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
+import { readingDeploymentAllowed } from "./reading-preview-access";
 
 const model = "gpt-5.4-mini-2026-03-17";
 const chartNames = ["Lagna", ...DASHA_RULES.vimshottari.lords];
@@ -70,7 +71,7 @@ export function interpretationEvidence(value: unknown, asOf: Date) {
 }
 
 export function readingPreviewKey() {
-  if (process.env.VERCEL === "1" && process.env.VERCEL_ENV !== "preview") return "";
+  if (!readingDeploymentAllowed()) return "";
   return process.env.JGPT_FUN_OPENAI_API_KEY?.trim() || "";
 }
 

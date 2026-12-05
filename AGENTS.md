@@ -17,7 +17,8 @@ test numerical changes before accepting a new version. See docs/engine-baseline.
 Run npm run prepare:data, npm test, npm run lint, npm run typecheck, npm run build.
 Dev uses 127.0.0.1:3110 with its own browser storage.
 Do not start duplicate listeners. Use only dedicated authentication configuration.
-Only main and deliberate release/** branches deploy. Never commit environment files.
+Use main for routine releases. Use release/** only for an explicitly requested
+separate deployment. Never commit environment files.
 
 Keep published source links tied to the deployed commit and dependency notices intact.
 Preserve third-party licenses and contribution rights.

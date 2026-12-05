@@ -68,49 +68,37 @@ export type WorkspaceAction =
   | { type: "restore-recovered-calculation"; recoveryId: string; calculationId: string; profileId: string };
 export type ProfileDeletion = { token: string; profileId: string; name: string; date: string; calculations: number; notes: number };
 export type WorkspaceView = { data: WorkspaceData; loaded: boolean; busy: boolean; saving: boolean; error: string | null; storageError: string | null; result: LocalCalculation | null; results: Record<LocalCalculation["kind"], LocalCalculation | null>; deletion: ProfileDeletion | null };
-export type AstrologyTransport = (input: ReturnType<typeof astrologyInput>, signal: AbortSignal) => Promise<AstrologyCalculation>;
-export const localAstrologyTransport: AstrologyTransport = async (input, signal) => {
-  const response = await fetch("/api/astrology/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), credentials: "omit", redirect: "error", cache: "no-store", signal });
+async function requestAstrology(input: object, signal: AbortSignal) {
+  const response = await fetch("/api/astrology/calculate", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    credentials: "same-origin", redirect: "error", cache: "no-store", signal,
+  });
+  // The owner-only route deliberately returns 404 for a missing owner session.
+  if (response.status === 401 || response.status === 404) throw new WorkspaceError("workshop_sign_in_required");
   const body = await response.json();
-  if (!response.ok) throw new WorkspaceError(typeof body.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
-  return body.calculation;
-};
+  if (!response.ok) throw new WorkspaceError(typeof body?.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
+  return body;
+}
+
+export type AstrologyTransport = (input: ReturnType<typeof astrologyInput>, signal: AbortSignal) => Promise<AstrologyCalculation>;
+export const localAstrologyTransport: AstrologyTransport = async (input, signal) =>
+  (await requestAstrology(input, signal)).calculation;
 const errorCode = (e: unknown) => e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : "operation_failed";
 export type MonthTransport = (input: MonthInput, signal: AbortSignal) => Promise<MonthPanchanga>;
-export const localMonthTransport: MonthTransport = async (input, signal) => {
-  const response = await fetch("/api/astrology/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "month-panchanga", ...input }), credentials: "omit", redirect: "error", cache: "no-store", signal });
-  const body = await response.json();
-  if (!response.ok) throw new WorkspaceError(typeof body.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
-  return body.calendar;
-};
+export const localMonthTransport: MonthTransport = async (input, signal) =>
+  (await requestAstrology({ operation: "month-panchanga", ...input }, signal)).calendar;
 export type TransitTransport = (input: TransitInput, signal: AbortSignal) => Promise<TransitResult>;
-export const localTransitTransport: TransitTransport = async (input, signal) => {
-  const response = await fetch("/api/astrology/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "transit", ...input }), credentials: "omit", redirect: "error", cache: "no-store", signal });
-  const body = await response.json();
-  if (!response.ok) throw new WorkspaceError(typeof body.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
-  return body.transit;
-};
+export const localTransitTransport: TransitTransport = async (input, signal) =>
+  (await requestAstrology({ operation: "transit", ...input }, signal)).transit;
 export type YearTransitTransport = (input: YearTransitInput, signal: AbortSignal) => Promise<YearTransitResult>;
-export const localYearTransitTransport: YearTransitTransport = async (input, signal) => {
-  const response = await fetch("/api/astrology/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "year-transits", ...input }), credentials: "omit", redirect: "error", cache: "no-store", signal });
-  const body = await response.json();
-  if (!response.ok) throw new WorkspaceError(typeof body.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
-  return body.timeline;
-};
+export const localYearTransitTransport: YearTransitTransport = async (input, signal) =>
+  (await requestAstrology({ operation: "year-transits", ...input }, signal)).timeline;
 export type DayPanchangaTransport = (input: TransitInput, signal: AbortSignal) => Promise<DayPanchangaResult>;
-export const localDayPanchangaTransport: DayPanchangaTransport = async (input, signal) => {
-  const response = await fetch("/api/astrology/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "day-panchanga", ...input }), credentials: "omit", redirect: "error", cache: "no-store", signal });
-  const body = await response.json();
-  if (!response.ok) throw new WorkspaceError(typeof body.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
-  return body.day;
-};
+export const localDayPanchangaTransport: DayPanchangaTransport = async (input, signal) =>
+  (await requestAstrology({ operation: "day-panchanga", ...input }, signal)).day;
 export type SaturnTransitTransport = (input: SaturnTransitInput, signal: AbortSignal) => Promise<SaturnTransitResult>;
-export const localSaturnTransitTransport: SaturnTransitTransport = async (input, signal) => {
-  const response = await fetch("/api/astrology/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "saturn-transits", ...input }), credentials: "omit", redirect: "error", cache: "no-store", signal });
-  const body = await response.json();
-  if (!response.ok) throw new WorkspaceError(typeof body.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
-  return body.timeline;
-};
+export const localSaturnTransitTransport: SaturnTransitTransport = async (input, signal) =>
+  (await requestAstrology({ operation: "saturn-transits", ...input }, signal)).timeline;
 const UI_ONLY_ACTIONS = new Set<string>([
   "begin-note", "edit-note-draft", "discard-note-draft",
   "sade-sati-edit", "sade-sati-use-chart",

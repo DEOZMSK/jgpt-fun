@@ -21,3 +21,10 @@ test("fails closed without a valid tester and disables inference in production",
   assert.equal(readingPreviewAccess(true, owner, production), null);
   assert.equal(readingPreviewAccess(false, tester, production), null);
 });
+
+test("explicit production enablement retains the same owner and tester checks", () => {
+  const production = { ...preview, VERCEL_ENV: "production", JGPT_FUN_ENABLE_PRODUCTION_READINGS: "true" };
+  assert.deepEqual(readingPreviewAccess(true, owner, production), { firstSlot: 1, lastSlot: 6 });
+  assert.deepEqual(readingPreviewAccess(false, tester, production), { firstSlot: 7, lastSlot: 8 });
+  assert.equal(readingPreviewAccess(false, owner, production), null);
+});

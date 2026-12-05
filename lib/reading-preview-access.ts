@@ -1,11 +1,17 @@
 export type ReadingPreviewAccess = Readonly<{ firstSlot: 1 | 7; lastSlot: 6 | 8 }>;
+type DeploymentEnvironment = Readonly<Record<string, string | undefined>>;
+
+export function readingDeploymentAllowed(env: DeploymentEnvironment = process.env) {
+  return env.VERCEL !== "1" || env.VERCEL_ENV === "preview" ||
+    (env.VERCEL_ENV === "production" && env.JGPT_FUN_ENABLE_PRODUCTION_READINGS === "true");
+}
 
 export function readingPreviewAccess(
   owner: boolean,
   accountKey: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: DeploymentEnvironment = process.env,
 ): ReadingPreviewAccess | null {
-  if (env.VERCEL === "1" && env.VERCEL_ENV !== "preview") return null;
+  if (!readingDeploymentAllowed(env)) return null;
   const configured = env.JGPT_FUN_PILOT_ACCOUNT_KEY?.trim() || "";
   const pilot = /^[a-f0-9]{64}$/.test(configured) ? configured : null;
 

@@ -6,10 +6,10 @@ import styles from "./chat.module.css";
 
 const messages: Record<string, string> = {
   sign_in_required: "Your session has expired. Sign in again to ask a question.",
-  preview_only: "Personal readings are in a closed preview.",
+  preview_only: "Personal readings are currently available by invitation.",
   profile_required: "Save your birth profile before asking a question.",
   calculation_required: "Prepare your birth chart before asking a question.",
-  preview_limit_reached: "This preview has reached its reading limit.",
+  preview_limit_reached: "This pilot has reached its reading limit.",
   rate_limited: "Wait a moment before asking again.",
   in_progress: "Another device is waiting for a reading on this account. Try again in a moment.",
   history_changed: "Your chat has been updated on another device. Review the new messages before sending this question.",

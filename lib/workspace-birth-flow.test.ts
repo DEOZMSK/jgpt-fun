@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { calculateAstrology } from "./astrology/engine-core";
 import { VARGAS } from "./astrology/contracts";
 import { birthCalculationIssue, discardBirthDraft, saveBirthChart } from "./local-workspace/birth-flow";
-import { WorkspaceController } from "./local-workspace/controller";
+import {
+  localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
+  localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, WorkspaceController,
+} from "./local-workspace/controller";
 import { decodeWorkspace, emptyDraft, emptyWorkspace, hasUnsavedProfile, sampleDraft, WorkspaceError, type WorkspaceData } from "./local-workspace/model";
 
 class Storage {
@@ -17,6 +20,22 @@ class Storage {
   }
   close() {}
 }
+
+test("every workshop calculation keeps the same-origin session and handles a signed-out response", async (t) => {
+  const request = t.mock.method(globalThis, "fetch", async (_url: string, _init?: RequestInit) =>
+    new Response(null, { status: 404 }));
+  const signal = new AbortController().signal;
+  for (const transport of [localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
+    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport]) {
+    await assert.rejects(transport({} as never, signal), { code: "workshop_sign_in_required" });
+  }
+  assert.equal(request.mock.calls.length, 6);
+  for (const { arguments: [url, options] } of request.mock.calls) {
+    assert.equal(url, "/api/astrology/calculate");
+    assert.equal(options?.credentials, "same-origin");
+    assert.equal(options?.redirect, "error");
+  }
+});
 
 test("new chart preflight rejects unknown or approximate accuracy before saving any profile", async () => {
   for (const accuracy of [emptyDraft().accuracy, "approximate"] as const) {

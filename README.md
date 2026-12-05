@@ -29,15 +29,15 @@ Owner charts, folders, notes and versioned results live
 only in IndexedDB in this browser.
 Clearing browser data loses the collection. No import or synchronization is included.
 
-### Authentication preview
+### Authentication
 
-1. Connect a dedicated Descope User Auth resource to JGPT-FUN Preview only.
+1. Connect the dedicated Descope User Auth resource to JGPT-FUN.
    Configure a sign-up-or-in flow with Google and email OTP, verified emails,
-   and the exact preview origin. Treat preconfigured Google credentials as test-only.
+   and the exact deployment origin. Treat preconfigured Google credentials as test-only.
 2. Set `NEXT_PUBLIC_DESCOPE_PROJECT_ID` and optionally `JGPT_FUN_AUTH_FLOW_ID`.
    Log in with the intended owner and set `JGPT_FUN_OWNER_USER_ID` to that account's
-   immutable Descope user ID in the Preview environment. This is server-side only.
-3. Connect a dedicated **private** Vercel Blob store to Preview for the CRM.
+   immutable Descope user ID in the deployment environment. This is server-side only.
+3. Connect the dedicated **private** Vercel Blob store for the CRM, profiles and history.
    The server uses the signed-in user's Descope profile and only records an
    email when Descope confirms it belongs to that account and is verified.
    Each account has one contact, synchronized whenever it opens the chat.
@@ -65,14 +65,15 @@ saved profile. Only readiness is returned to the browser. Natal, D9 and
 Vimshottari facts are stored privately under `reading-facts/v1/`, partitioned by
 account key and calculation input/version.
 
-### Closed reading preview
+### Closed reading pilot
 
-Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel Preview for
-`release/jgpt-fun-sign-in`. The feature requires a prepared chart under the
+Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel as a server
+secret. Use `JGPT_FUN_ENABLE_PRODUCTION_READINGS=true` to run the same bounded
+pilot on Production. The feature requires a prepared chart under the
 verified owner account or the one invited test account. Set
 `JGPT_FUN_PILOT_ACCOUNT_KEY` to the dedicated tester's account key, available
-in that contact's owner CRM detail path. Scope it to the same release Preview
-branch. The invitation grants readings only. The tester's own chat history
+in that contact's owner CRM detail path. Scope it to the intended environment.
+The invitation grants readings only. The tester's own chat history
 is still readable by that account if the invitation is removed.
 
 The server sends the question, up to three recent exchanges
@@ -93,8 +94,7 @@ before it can submit a follow-up. The private Blob store reserves at most eight 
 `reading-preview/v1/attempts/` across deployments pointing to that store.
 When a pilot is configured, the first six are available to the owner and the
 last two are available to the invited account. Slots already used by this
-store remain spent. Ambiguous and failed provider calls consume a slot. Public production does
-not use the preview credential.
+store remain spent. Ambiguous and failed provider calls consume a slot.
 
 ## Calculations and delivery
 
@@ -105,9 +105,9 @@ server-side Node function using sweph 2.10.3-8. It has bounded JSON input, valid
 methods, same-origin checks, per-instance request admission and no birth-data logs.
 Request admission is not a distributed quota; platform limits remain relevant.
 
-Vercel project `jgpt-fun`. Production branch `main`;
-only `main` and intentional `release/**` branches deploy. PR CI runs checks on Linux
-without a preview deployment. The UI source link points to the deployed Git SHA.
+Vercel project `jgpt-fun`. Routine releases go through `main` to Production.
+The Git deployment configuration also supports intentional `release/**` branches.
+PR CI runs checks on Linux. The UI source link points to the deployed Git SHA.
 Application origin: https://jgpt-fun.vercel.app. The previous custom domain
 currently serves a separate site.
 No offline caching of personal pages or server responses is enabled.
