@@ -5,6 +5,7 @@ import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { ChatBirth } from "./chat-birth";
 import type { calculateChatReadingFacts } from "./chat-reading-calculation";
 import { privateRead } from "./lab-storage";
+import type { ReadingPreviewAccess } from "./reading-preview-access";
 
 export function chatReadingFingerprint(birth: ChatBirth) {
   const input = [ASTROLOGY_VERSION, birth.utc, birth.latitude, birth.longitude, birth.nodes];
@@ -33,8 +34,8 @@ export async function readChatReading(accountKey: string, birth: ChatBirth): Pro
 }
 
 /** A fixed, deployment-independent cap for the closed test. Failed calls also use a slot. */
-export async function reserveReadingAttempt() {
-  for (let slot = 1; slot <= 8; slot++) {
+export async function reserveReadingAttempt({ firstSlot, lastSlot }: ReadingPreviewAccess) {
+  for (let slot = firstSlot; slot <= lastSlot; slot++) {
     const path = `reading-preview/v1/attempts/${slot}`;
     try {
       await put(path, "reserved", {

@@ -68,8 +68,14 @@ account key and calculation input/version.
 ### Closed reading preview
 
 Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel Preview for
-`release/jgpt-fun-sign-in`. The feature requires a verified owner session and
-a prepared chart. The server sends the question, up to three recent exchanges
+`release/jgpt-fun-sign-in`. The feature requires a prepared chart under the
+verified owner account or the one invited test account. Set
+`JGPT_FUN_PILOT_ACCOUNT_KEY` to the dedicated tester's account key, available
+in that contact's owner CRM detail path. Scope it to the same release Preview
+branch. The invitation grants readings only. The tester's own chat history
+is still readable by that account if the invitation is removed.
+
+The server sends the question, up to three recent exchanges
 for that account and chart, selected D1 and D9 facts, and the active Vimshottari
 periods to GPT-5.4 mini. Prior replies are context, and current chart facts
 remain the source of calculation evidence. The birth profile, CRM
@@ -85,7 +91,9 @@ retry with the same turn ID returns the already saved exchange instead of
 using another model request. A stale device receives the updated history
 before it can submit a follow-up. The private Blob store reserves at most eight attempts in
 `reading-preview/v1/attempts/` across deployments pointing to that store.
-Ambiguous and failed provider calls consume a slot. Public production does
+When a pilot is configured, the first six are available to the owner and the
+last two are available to the invited account. Slots already used by this
+store remain spent. Ambiguous and failed provider calls consume a slot. Public production does
 not use the preview credential.
 
 ## Calculations and delivery

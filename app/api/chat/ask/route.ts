@@ -8,6 +8,7 @@ import { parseReadingRequest, readingContext, readingRequestState, visibleReadin
 import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
 import { acquireCalculation, allowedLabRequest } from "../../../../lib/lab-request";
 import { accountStorageKey, privateStorageConfigured } from "../../../../lib/lab-storage";
+import { readingPreviewAccess } from "../../../../lib/reading-preview-access";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -22,7 +23,9 @@ export async function POST(request: Request) {
   if (!allowedLabRequest(request)) return reply("forbidden", 403);
   const user = await currentLabUser();
   if (!user) return reply("sign_in_required", 401);
-  if (!user.owner) return reply("preview_only", 403);
+  const key = accountStorageKey(authProjectId(), user.id);
+  const access = readingPreviewAccess(user.owner, key);
+  if (!access) return reply("preview_only", 403);
   const providerKey = readingPreviewKey();
   if (!providerKey || !privateStorageConfigured()) return reply("reading_unavailable", 503);
   if (request.headers.get("content-type")?.split(";", 1)[0].trim() !== "application/json" ||
@@ -39,7 +42,6 @@ export async function POST(request: Request) {
       throw error;
     }
     if (!input) return reply("invalid_input", 400);
-    const key = accountStorageKey(authProjectId(), user.id);
     const birth = await readChatBirth(key);
     if (!birth) return reply("profile_required", 409);
     const facts = await readChatReading(key, birth);
@@ -54,7 +56,7 @@ export async function POST(request: Request) {
     if (state === "invalid") return reply("invalid_input", 400);
 
     const chartKey = chatReadingFingerprint(birth);
-    if (!await reserveReadingAttempt()) return reply("preview_limit_reached", 429);
+    if (!await reserveReadingAttempt(access)) return reply("preview_limit_reached", 429);
     const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
     const turn = { id: input.id, at: new Date().toISOString(), question: input.question, chartKey, ...answer };
     await saveReadingTurn(key, turn);

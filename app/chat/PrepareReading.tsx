@@ -38,7 +38,7 @@ export function PrepareReading({ alreadyPrepared, history, preview }: {
     {message && <p role="alert">{message}</p>}
     {ready && preview === "unavailable" && <p>Personal readings are unavailable in this preview.</p>}
     {ready && preview === "closed" && <p>Personal readings are in a closed preview.</p>}
-    {preview !== "closed" && history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
+    {history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
     {history && ((ready && preview === "enabled") || history.length > 0) &&
       <AskReading initialHistory={history} canAsk={ready && preview === "enabled"} />}
   </>;
