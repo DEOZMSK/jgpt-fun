@@ -20,7 +20,7 @@ const instructions = [
 type ChartEvidence = {
   id: string; planet: string; sign: string; house: number; nakshatra?: string; pada?: number;
 };
-type PeriodEvidence = { id: string; lord: string; endsOnUtc: string };
+type PeriodEvidence = { id: string; lord: string; startsOnUtc: string; endsOnUtc: string };
 
 function chartEvidence(value: unknown, chart: "D1" | "D9"): ChartEvidence[] {
   if (!Array.isArray(value) || value.length !== chartNames.length) throw new Error("Invalid chart facts");
@@ -61,7 +61,8 @@ export function interpretationEvidence(value: unknown, asOf: Date) {
   const currentVimshottari: PeriodEvidence[] = [];
   for (const period of [major, minor]) {
     if (period) currentVimshottari.push({
-      id: DASHA_LEVELS[period.level], lord: period.lord, endsOnUtc: period.end.slice(0, 10),
+      id: DASHA_LEVELS[period.level], lord: period.lord,
+      startsOnUtc: period.start.slice(0, 10), endsOnUtc: period.end.slice(0, 10),
     });
   }
   return {
@@ -75,10 +76,32 @@ export function readingPreviewKey() {
   return process.env.JGPT_FUN_OPENAI_API_KEY?.trim() || "";
 }
 
+export class ReadingProviderError extends Error {
+  constructor(readonly status: number, readonly category: string) {
+    super("Reading provider unavailable");
+  }
+}
+
+async function providerError(response: Response) {
+  const payload: unknown = await readBoundedUtf8Stream(response.body, 4096)
+    .then((body) => JSON.parse(body)).catch(() => null);
+  const code = isRecord(payload) && isRecord(payload.error) ? payload.error.code : null;
+  const category = code === "insufficient_quota" || code === "rate_limit_exceeded" ||
+    code === "invalid_api_key" || code === "model_not_found" ? code : "upstream_error";
+  return new ReadingProviderError(response.status, category);
+}
+
 export async function askForInterpretation(
   key: string, question: string, evidence: ReturnType<typeof interpretationEvidence>,
   previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
 ) {
+  const labels = new Map<string, string>();
+  for (const fact of [...evidence.D1, ...evidence.D9]) {
+    labels.set(fact.id, `${fact.id.slice(0, 2)} · ${fact.planet} in ${fact.sign}, house ${fact.house}`);
+  }
+  for (const period of evidence.currentVimshottari) {
+    labels.set(period.id, `${period.lord} ${period.id} · ends ${period.endsOnUtc} UTC`);
+  }
   const response = await send("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -91,15 +114,15 @@ export async function askForInterpretation(
         type: "json_schema", name: "jyotish_reading", strict: true,
         schema: {
           type: "object", additionalProperties: false, required: ["answer", "references"],
-          properties: { answer: { type: "string" }, references: { type: "array", items: { type: "string" } } },
+          properties: {
+            answer: { type: "string" },
+            references: { type: "array", maxItems: 4, items: { type: "string", enum: [...labels.keys()] } },
+          },
         },
       } },
     }),
   });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error("Reading provider unavailable");
-  }
+  if (!response.ok) throw await providerError(response);
   const result: unknown = JSON.parse(await readBoundedUtf8Stream(response.body, 32 * 1024));
   if (!isRecord(result) || result.status !== "completed" || !Array.isArray(result.output)) {
     throw new Error("No complete reading");
@@ -111,13 +134,6 @@ export async function askForInterpretation(
   if (!isRecord(reading) || typeof reading.answer !== "string" || !reading.answer.trim() ||
       reading.answer.length > READING_ANSWER_LIMIT || !Array.isArray(reading.references) || reading.references.length > 4) {
     throw new Error("Invalid reading");
-  }
-  const labels = new Map<string, string>();
-  for (const fact of [...evidence.D1, ...evidence.D9]) {
-    labels.set(fact.id, `${fact.id.slice(0, 2)} · ${fact.planet} in ${fact.sign}, house ${fact.house}`);
-  }
-  for (const period of evidence.currentVimshottari) {
-    labels.set(period.id, `${period.lord} ${period.id} · ends ${period.endsOnUtc} UTC`);
   }
   const basis = Array.from(new Set(reading.references), (id) => {
     const label = typeof id === "string" && labels.get(id);
