@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { dashaChildren } from "./astrology/dasha";
 import { calculateAstrology } from "./astrology/engine-core";
-import { askForInterpretation, interpretationEvidence, readingQuestion } from "./chat-interpretation";
+import { askForInterpretation, interpretationEvidence } from "./chat-interpretation";
+import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, withinHistoryWindow, type StoredReadingTurn } from "./chat-thread";
 
 const fixture = JSON.parse(readFileSync("tests/global-baseline.json", "utf8")).cases[0].input;
 const result = calculateAstrology(fixture);
@@ -14,6 +15,13 @@ const stored = {
   vimshottari: result.dashas.vimshottari,
   birth: result.birth,
   accountId: "private-test-identity",
+};
+const firstId = "22222222-1111-4444-8888-111111111111";
+const secondId = "22222222-1111-4444-8888-222222222222";
+const chartKey = "a".repeat(64);
+const sampleTurn: StoredReadingTurn = {
+  id: firstId, at: "2026-12-05T00:00:00.000Z", question: "What does D9 suggest?",
+  answer: "Consider your strengths first.", basis: [], chartKey,
 };
 
 test("uses real D1 and D9 facts and follows an exact Vimshottari boundary", () => {
@@ -31,15 +39,39 @@ test("uses real D1 and D9 facts and follows an exact Vimshottari boundary", () =
   assert.deepEqual(interpretationEvidence(stored, new Date(stored.vimshottari.periods.at(-1)!.end)).currentVimshottari, []);
 });
 
-test("rejects untrusted periods, missing facts and extra request fields", () => {
+test("rejects untrusted periods, missing facts and client attempts to supply chat data", () => {
   const asOf = new Date("2026-12-05T00:00:00Z");
   assert.throws(() => interpretationEvidence({ ...stored, natal: stored.natal.slice(1) }, asOf));
   assert.throws(() => interpretationEvidence({
     ...stored, vimshottari: { periods: [{ ...stored.vimshottari.periods[0], lord: "Untrusted text" }] },
   }, asOf));
-  assert.equal(readingQuestion({ question: "  What does my D9 suggest?  " }), "What does my D9 suggest?");
-  assert.equal(readingQuestion({ question: "x".repeat(501) }), null);
-  assert.equal(readingQuestion({ question: "What is my Moon sign?", accountId: "other" }), null);
+  const draft = { id: firstId, previousTurnId: null, question: "  What does my D9 suggest?  " };
+  assert.equal(parseReadingRequest(draft)?.question, "What does my D9 suggest?");
+  assert.equal(parseReadingRequest({ ...draft, question: "x".repeat(501) }), null);
+  assert.equal(parseReadingRequest({ ...draft, accountId: "other" }), null);
+  assert.equal(parseReadingRequest({ ...draft, previousTurnId: "../../another-account" }), null);
+  assert.equal(parseReadingRequest({ ...draft, previousTurns: [{ answer: "Invented." }] }), null);
+});
+
+test("guards concurrent tabs and accepts a retry of a previously saved turn", () => {
+  const followUp = parseReadingRequest({ id: secondId, previousTurnId: firstId, question: "Which strength?" })!;
+  const retry = parseReadingRequest({ id: firstId, previousTurnId: null, question: sampleTurn.question })!;
+  assert.equal(readingRequestState([sampleTurn], followUp), "new");
+  assert.equal(readingRequestState([sampleTurn], { ...followUp, previousTurnId: null }), "stale");
+  assert.equal(readingRequestState([sampleTurn], retry), "replay");
+  assert.equal(readingRequestState([sampleTurn], { ...retry, question: "Different question" }), "invalid");
+});
+
+test("uses only three bounded turns for the same chart and hides storage identifiers", () => {
+  const turns = ["First", "Second", "Third", "Fourth"].map((question) =>
+    ({ ...sampleTurn, question, answer: "x".repeat(1800) }));
+  const context = readingContext([...turns, { ...sampleTurn, chartKey: "b".repeat(64) }], chartKey);
+  assert.deepEqual(context.map((turn) => turn.question), ["Second", "Third", "Fourth"]);
+  assert.ok(context.every((turn) => turn.answer.length === 1600 && Object.keys(turn).length === 2));
+  assert.equal("chartKey" in visibleReadingTurns([sampleTurn])[0], false);
+  const anniversary = Date.parse("2027-12-05T00:00:00.000Z");
+  assert.equal(withinHistoryWindow(sampleTurn.at, anniversary - 1), true);
+  assert.equal(withinHistoryWindow(sampleTurn.at, anniversary), false);
 });
 
 function mockResponse(answer: string, references: string[]) {
@@ -51,18 +83,19 @@ function mockResponse(answer: string, references: string[]) {
   });
 }
 
-test("sends only question and projected evidence, then resolves citations server-side", async () => {
+test("sends only question, limited context and evidence, then resolves citations server-side", async () => {
   const evidence = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
   const question = "What does my Moon placement suggest?";
-  const reading = await askForInterpretation("test-key", question, evidence, async (url, payload) => {
+  const previousTurns = readingContext([sampleTurn], chartKey);
+  const reading = await askForInterpretation("test-key", question, evidence, previousTurns, async (url, payload) => {
     assert.equal(url, "https://api.openai.com/v1/responses");
     assert.equal(payload?.redirect, "error");
     const body = JSON.parse(String(payload?.body));
     assert.equal(body.store, false);
     assert.equal(body.max_output_tokens, 650);
     assert.equal(body.tools, undefined);
-    assert.deepEqual(JSON.parse(body.input), { question, chartFacts: evidence });
-    for (const sensitive of [stored.birth.utc, stored.birth.place, stored.accountId, '"birthBalance"', '"latitude"', '"longitude"']) {
+    assert.deepEqual(JSON.parse(body.input), { question, previousTurns, chartFacts: evidence });
+    for (const sensitive of [stored.birth.utc, stored.birth.place, stored.accountId, chartKey, firstId, '"birthBalance"', '"latitude"', '"longitude"']) {
       assert.ok(!body.input.includes(sensitive));
     }
     return mockResponse("A test interpretation.", ["D1-Moon", "D1-Moon"]);
@@ -73,8 +106,8 @@ test("sends only question and projected evidence, then resolves citations server
 
 test("rejects unknown evidence references and incomplete provider output", async () => {
   const evidence = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
-  await assert.rejects(askForInterpretation("test-key", "Question", evidence, async () =>
+  await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
     mockResponse("Unusable interpretation.", ["D10-Mars"])), /Unknown reading reference/);
-  await assert.rejects(askForInterpretation("test-key", "Question", evidence, async () =>
+  await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
     Response.json({ status: "incomplete" })), /No complete reading/);
 });

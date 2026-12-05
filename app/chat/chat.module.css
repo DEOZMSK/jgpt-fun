@@ -27,6 +27,8 @@
 .savedProfile { display: grid; gap: 8px; margin-top: 24px; }
 .savedProfile h2 { font-weight: 700; }
 .reading { display: grid; gap: 16px; margin-top: 14px; text-align: left; overflow-wrap: anywhere; }
+.history { display: grid; gap: 16px; }
+.reading time { color: var(--muted); font-size: 13px; }
 .reading form { display: grid; gap: 8px; }
 .reading label, .reading h3 { font-weight: 600; }
 .reading textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: vertical; }

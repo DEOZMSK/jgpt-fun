@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import type { ReadingTurn } from "../../lib/chat-thread";
 import { AskReading } from "./AskReading";
 import styles from "./chat.module.css";
 
-export function PrepareReading({ alreadyPrepared, preview }: {
+export function PrepareReading({ alreadyPrepared, history, preview }: {
   alreadyPrepared: boolean;
+  history: ReadingTurn[] | null;
   preview: "enabled" | "unavailable" | "closed";
 }) {
   const [prepared, setPrepared] = useState(false);
@@ -27,16 +29,17 @@ export function PrepareReading({ alreadyPrepared, preview }: {
     } finally { setBusy(false); }
   }
 
-  if (alreadyPrepared || prepared) return <>
-    <p role="status">Your birth chart calculation is ready.</p>
-    {preview === "enabled" && <AskReading />}
-    {preview === "unavailable" && <p>Personal readings are unavailable in this preview.</p>}
-    {preview === "closed" && <p>Personal readings are in a closed preview.</p>}
-  </>;
+  const ready = alreadyPrepared || prepared;
   return <>
-    <button type="button" className={styles.primary} onClick={prepare} disabled={busy}>
-      {busy ? "Calculating…" : "Prepare birth chart"}
-    </button>
+    {ready ? <p role="status">Your birth chart calculation is ready.</p> :
+      <button type="button" className={styles.primary} onClick={prepare} disabled={busy}>
+        {busy ? "Calculating…" : "Prepare birth chart"}
+      </button>}
     {message && <p role="alert">{message}</p>}
+    {ready && preview === "unavailable" && <p>Personal readings are unavailable in this preview.</p>}
+    {ready && preview === "closed" && <p>Personal readings are in a closed preview.</p>}
+    {preview !== "closed" && history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
+    {history && ((ready && preview === "enabled") || history.length > 0) &&
+      <AskReading initialHistory={history} canAsk={ready && preview === "enabled"} />}
   </>;
 }

@@ -5,8 +5,10 @@ import { after } from "next/server";
 import { formatHistoricalOffset } from "../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
+import { readChatHistory } from "../../lib/chat-history-storage";
 import { readingPreviewKey } from "../../lib/chat-interpretation";
 import { hasChatReading } from "../../lib/chat-reading-storage";
+import { visibleReadingTurns, type ReadingTurn } from "../../lib/chat-thread";
 import { syncVerifiedContact } from "../../lib/crm-contacts";
 import { authProjectId, requireLabUser } from "../../lib/lab-auth";
 import { accountStorageKey, privateStorageConfigured } from "../../lib/lab-storage";
@@ -20,6 +22,7 @@ export default async function ChatPage() {
   const projectId = authProjectId();
   let birth: BirthSummary | null = null;
   let readingPrepared = false;
+  let history: ReadingTurn[] | null = [];
   let profileAvailable = privateStorageConfigured();
   if (profileAvailable) {
     const refreshToken = (await cookies()).get(descope.RefreshTokenCookieName)?.value;
@@ -30,7 +33,12 @@ export default async function ChatPage() {
       const key = accountStorageKey(projectId, user.id);
       const savedBirth = await readChatBirth(key);
       birth = savedBirth ? birthSummary(savedBirth) : null;
-      if (savedBirth) readingPrepared = await hasChatReading(key, savedBirth).catch(() => false);
+      if (savedBirth) {
+        [readingPrepared, history] = await Promise.all([
+          hasChatReading(key, savedBirth).catch(() => false),
+          user.owner ? readChatHistory(key).then(visibleReadingTurns).catch(() => null) : [],
+        ]);
+      }
     } catch { profileAvailable = false; }
   }
 
@@ -55,7 +63,7 @@ export default async function ChatPage() {
         <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
         {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-        <PrepareReading alreadyPrepared={readingPrepared}
+        <PrepareReading alreadyPrepared={readingPrepared} history={history}
           preview={user.owner ? (readingPreviewKey() ? "enabled" : "unavailable") : "closed"} />
       </div>}
     </section>

@@ -6,11 +6,14 @@ import type { ChatBirth } from "./chat-birth";
 import type { calculateChatReadingFacts } from "./chat-reading-calculation";
 import { privateRead } from "./lab-storage";
 
+export function chatReadingFingerprint(birth: ChatBirth) {
+  const input = [ASTROLOGY_VERSION, birth.utc, birth.latitude, birth.longitude, birth.nodes];
+  return createHash("sha256").update(JSON.stringify(input)).digest("hex");
+}
+
 function readingPath(accountKey: string, birth: ChatBirth) {
   if (!/^[a-f0-9]{64}$/.test(accountKey)) throw new Error("Invalid storage key");
-  const input = [ASTROLOGY_VERSION, birth.utc, birth.latitude, birth.longitude, birth.nodes];
-  const fingerprint = createHash("sha256").update(JSON.stringify(input)).digest("hex");
-  return `reading-facts/v1/${accountKey}/${fingerprint}.json`;
+  return `reading-facts/v1/${accountKey}/${chatReadingFingerprint(birth)}.json`;
 }
 
 export async function hasChatReading(accountKey: string, birth: ChatBirth) {

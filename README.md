@@ -43,7 +43,8 @@ Clearing browser data loses the collection. No import or synchronization is incl
    Each account has one contact, synchronized whenever it opens the chat.
    Existing users enter the CRM after their next chat visit. For a data removal
    request, disable the account in Descope before removing its contact, birth
-   profile and reading facts from the private store. Login does not grant marketing consent.
+   profile, reading facts and its `chat-history/v1/<account-key>/` objects from the
+   private store. Login does not grant marketing consent.
 4. Verify Google and email OTP with test accounts. Check that the owner can
    reach the workshop and CRM, and that a separate signed-in visitor cannot
    reach either route or use the owner calculation API. Verify sign-out.
@@ -68,14 +69,21 @@ account key and calculation input/version.
 
 Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel Preview for
 `release/jgpt-fun-sign-in`. The feature requires a verified owner session and
-a prepared chart. The server sends the question, selected D1 and D9 facts,
-and the active Vimshottari periods to GPT-5.4 mini. The birth profile, CRM
+a prepared chart. The server sends the question, up to three recent exchanges
+for that account and chart, selected D1 and D9 facts, and the active Vimshottari
+periods to GPT-5.4 mini. Prior replies are context, and current chart facts
+remain the source of calculation evidence. The birth profile, CRM
 fields and account ID are absent from the model request. The model has no
 tools, and references shown in the UI are resolved against the supplied facts.
-The app does not retain questions or answers or take payments.
+Completed exchanges and their calculation references are written to private
+Blob with a 365-day TTL and restored after sign-in on another device. History
+starts with this release. The app does not take payments.
 
 Questions are limited to 500 characters. Each OpenAI request has a 650-token
-output cap. The private Blob store reserves at most eight attempts in
+output cap. A conditional per-account Blob lease serializes submissions. A
+retry with the same turn ID returns the already saved exchange instead of
+using another model request. A stale device receives the updated history
+before it can submit a follow-up. The private Blob store reserves at most eight attempts in
 `reading-preview/v1/attempts/` across deployments pointing to that store.
 Ambiguous and failed provider calls consume a slot. Public production does
 not use the preview credential.

@@ -18,7 +18,7 @@
   "dependencies": {
     "@descope/nextjs-sdk": "0.17.3",
     "@descope/node-sdk": "2.8.0",
-    "@vercel/blob": "2.4.0",
+    "@vercel/blob": "2.9.0",
     "luxon": "3.7.2",
     "next": "16.4.5",
     "react": "19.2.7",

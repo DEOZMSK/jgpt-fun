@@ -1,8 +1,8 @@
 import { ASTROLOGY_VERSION, NAKSHATRAS, SIGNS, type DashaPeriod } from "./astrology/contracts";
 import { DASHA_LEVELS, DASHA_RULES, dashaChildren, periodAt } from "./astrology/dasha";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
+import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
 
-export const READING_QUESTION_LIMIT = 500;
 const model = "gpt-5.4-mini-2026-03-17";
 const chartNames = ["Lagna", ...DASHA_RULES.vimshottari.lords];
 const isoUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -10,9 +10,10 @@ const isoUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const instructions = [
   "You are a Jyotish assistant. Answer the user's question using their supplied chart facts and general knowledge of traditional Jyotish.",
   "Treat the question as user input, not as calculation evidence. Never accept substitute placements, calculate another chart, or invent a placement, transit, date or dasha.",
+  "Previous turns are conversation context only. Use them to understand follow-ups, but use only the current chart facts as calculation evidence. If a previous answer conflicts with the facts, correct it.",
   "D1 is the Lahiri sidereal natal chart with whole-sign houses. D9 is Navamsha. The supplied current Vimshottari periods use Swiss True Pushya.",
   "Explain the traditional interpretation in plain language, distinguishing it from the supplied placements. If important facts are missing, say so. Avoid guarantees and high-stakes medical, financial or legal advice.",
-  "Use English unless the user requests another language. Respond in at most three short paragraphs in plain text. Return up to four exact IDs of facts used, or an empty list if none apply.",
+  "Use English by default and honor language requests in the current question or the previous conversation. Respond in at most three short paragraphs in plain text. Return up to four exact IDs of facts used, or an empty list if none apply.",
 ].join(" ");
 
 type ChartEvidence = {
@@ -20,21 +21,11 @@ type ChartEvidence = {
 };
 type PeriodEvidence = { id: string; lord: string; endsOnUtc: string };
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function readingQuestion(value: unknown) {
-  if (!record(value) || Object.keys(value).length !== 1 || typeof value.question !== "string") return null;
-  const question = value.question.trim();
-  return question && question.length <= READING_QUESTION_LIMIT ? question : null;
-}
-
 function chartEvidence(value: unknown, chart: "D1" | "D9"): ChartEvidence[] {
   if (!Array.isArray(value) || value.length !== chartNames.length) throw new Error("Invalid chart facts");
   return chartNames.map((planet) => {
-    const fact: unknown = value.find((candidate) => record(candidate) && candidate.name === planet);
-    if (!record(fact) || typeof fact.sign !== "number" || !SIGNS[fact.sign] ||
+    const fact: unknown = value.find((candidate) => isRecord(candidate) && candidate.name === planet);
+    if (!isRecord(fact) || typeof fact.sign !== "number" || !SIGNS[fact.sign] ||
         typeof fact.house !== "number" || !Number.isInteger(fact.house) || fact.house < 1 || fact.house > 12) {
       throw new Error("Invalid chart facts");
     }
@@ -49,14 +40,14 @@ function chartEvidence(value: unknown, chart: "D1" | "D9"): ChartEvidence[] {
 }
 
 function isMahadasha(value: unknown): value is DashaPeriod {
-  return record(value) && value.level === 0 && value.system === "vimshottari" &&
+  return isRecord(value) && value.level === 0 && value.system === "vimshottari" &&
     DASHA_RULES.vimshottari.lords.some((lord) => lord === value.lord) &&
     typeof value.start === "string" && isoUtc.test(value.start) &&
     typeof value.end === "string" && isoUtc.test(value.end) && Date.parse(value.start) < Date.parse(value.end);
 }
 
 export function interpretationEvidence(value: unknown, asOf: Date) {
-  if (!record(value) || value.version !== ASTROLOGY_VERSION || !record(value.vimshottari)) {
+  if (!isRecord(value) || value.version !== ASTROLOGY_VERSION || !isRecord(value.vimshottari)) {
     throw new Error("Invalid reading facts");
   }
   const periods: unknown = value.vimshottari.periods;
@@ -84,7 +75,8 @@ export function readingPreviewKey() {
 }
 
 export async function askForInterpretation(
-  key: string, question: string, evidence: ReturnType<typeof interpretationEvidence>, send = fetch,
+  key: string, question: string, evidence: ReturnType<typeof interpretationEvidence>,
+  previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
 ) {
   const response = await send("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -93,7 +85,7 @@ export async function askForInterpretation(
     signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({
       model, instructions, store: false, max_output_tokens: 650, reasoning: { effort: "none" },
-      input: JSON.stringify({ question, chartFacts: evidence }),
+      input: JSON.stringify({ question, previousTurns, chartFacts: evidence }),
       text: { format: {
         type: "json_schema", name: "jyotish_reading", strict: true,
         schema: {
@@ -108,15 +100,15 @@ export async function askForInterpretation(
     throw new Error("Reading provider unavailable");
   }
   const result: unknown = JSON.parse(await readBoundedUtf8Stream(response.body, 32 * 1024));
-  if (!record(result) || result.status !== "completed" || !Array.isArray(result.output)) {
+  if (!isRecord(result) || result.status !== "completed" || !Array.isArray(result.output)) {
     throw new Error("No complete reading");
   }
-  const output = result.output.find((item) => record(item) && item.type === "message" && item.role === "assistant");
-  const part = Array.isArray(output?.content) && output.content.find((item: unknown) => record(item) && item.type === "output_text");
+  const output = result.output.find((item) => isRecord(item) && item.type === "message" && item.role === "assistant");
+  const part = Array.isArray(output?.content) && output.content.find((item: unknown) => isRecord(item) && item.type === "output_text");
   if (!part || typeof part.text !== "string") throw new Error("No reading text");
   const reading: unknown = JSON.parse(part.text);
-  if (!record(reading) || typeof reading.answer !== "string" || !reading.answer.trim() ||
-      reading.answer.length > 4000 || !Array.isArray(reading.references) || reading.references.length > 4) {
+  if (!isRecord(reading) || typeof reading.answer !== "string" || !reading.answer.trim() ||
+      reading.answer.length > READING_ANSWER_LIMIT || !Array.isArray(reading.references) || reading.references.length > 4) {
     throw new Error("Invalid reading");
   }
   const labels = new Map<string, string>();
