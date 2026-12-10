@@ -7,7 +7,7 @@ import {
   localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
   localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, WorkspaceController,
 } from "./local-workspace/controller";
-import { decodeWorkspace, emptyDraft, emptyWorkspace, hasUnsavedProfile, sampleDraft, WorkspaceError, type WorkspaceData } from "./local-workspace/model";
+import { decodeWorkspace, emptyDraft, emptyWorkspace, hasUnsavedProfile, isOutdated, sampleDraft, WorkspaceError, type WorkspaceData } from "./local-workspace/model";
 
 class Storage {
   data = emptyWorkspace();
@@ -114,6 +114,56 @@ test("cancelling edits restores the saved person and permits opening another or 
   assert.deepEqual(controller.getSnapshot().data.ui.draft, emptyDraft());
   assert.deepEqual(storage.data.profiles, records);
   controller.dispose();
+});
+
+test("editing date, time and place saves a new calculation and keeps the previous chart identifiable", async () => {
+  const storage = new Storage();
+  let unavailable = false;
+  const controller = new WorkspaceController(storage, async input => {
+    if (unavailable) throw new WorkspaceError("engine_unavailable");
+    return calculateAstrology(input);
+  });
+  await controller.initialize();
+  await controller.dispatch({ type: "edit-draft", patch: sampleDraft() });
+  assert.equal(await saveBirthChart(controller), true);
+  const original = controller.getSnapshot().results.astrology;
+  assert.ok(original?.kind === "astrology" && "dashas" in original.result);
+  const originalSnapshot = structuredClone(original);
+
+  const edit = {
+    date: "2001-04-20", time: "06:48:27", place: "Tokyo, Japan",
+    latitude: "35.6895", longitude: "139.69171", timezone: "Asia/Tokyo", utcOffsetMinutes: "",
+  };
+  await controller.dispatch({ type: "edit-draft", patch: edit });
+  unavailable = true;
+  assert.equal(await saveBirthChart(controller), false);
+  assert.equal(controller.getSnapshot().error, "engine_unavailable");
+  assert.deepEqual(controller.getSnapshot().results.astrology, originalSnapshot);
+  assert.ok(isOutdated(originalSnapshot, controller.getSnapshot().data));
+
+  unavailable = false;
+  assert.equal(await saveBirthChart(controller), true);
+  const view = controller.getSnapshot();
+  const updated = view.results.astrology;
+  assert.ok(updated?.kind === "astrology" && "dashas" in updated.result);
+  assert.equal(updated.profileId, original.profileId);
+  assert.equal(view.data.profiles.length, 1);
+  assert.equal(view.data.calculations.length, 2);
+  assert.equal(updated.result.birth.utc, "2001-04-19T21:48:27.000Z");
+  assert.equal(updated.result.birth.place, edit.place);
+  assert.deepEqual(Object.keys(updated.result.charts).sort(), [...VARGAS].sort());
+  assert.notDeepEqual(updated.result.facts.natal.map(fact => fact.house), original.result.facts.natal.map(fact => fact.house));
+  assert.notDeepEqual(updated.result.facts.vargas.D60, original.result.facts.vargas.D60);
+  assert.notDeepEqual(updated.result.dashas.vimshottari.periods, original.result.dashas.vimshottari.periods);
+  assert.notDeepEqual(updated.result.dashas.yogini.periods, original.result.dashas.yogini.periods);
+  assert.equal(isOutdated(updated, view.data), false);
+  assert.deepEqual(view.data.calculations.find(result => result.id === original.id), originalSnapshot);
+  controller.dispose();
+
+  const reopened = new WorkspaceController(storage, async () => { throw Error("Reload must use saved calculations"); });
+  await reopened.initialize();
+  assert.equal(reopened.getSnapshot().results.astrology?.id, updated.id);
+  reopened.dispose();
 });
 
 test("failed calculation retains the saved birth record and retry fills it without a duplicate person", async () => {

@@ -651,3 +651,4 @@
 
 .workspace .referenceProfile .referenceActions > button { color:var(--ink); }
 .workspace .referenceProfile .referenceActions > .removeButton { color:#b42318; }
+.workspace .referenceProfile .referenceActions > .recalculateChart { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
