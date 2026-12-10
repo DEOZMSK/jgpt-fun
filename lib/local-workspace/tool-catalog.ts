@@ -6,6 +6,7 @@ export const RETIRED_CHART_PANELS: readonly ChartPanel[] = ["useful", "planet-ch
 export type ToolItem = { panel: ChartPanel; en: string; ru: string };
 export const ANALYSIS_TOOLS: readonly ToolItem[] = [
   { panel: "panchanga", en: "Birth panchanga", ru: "Панчанга рождения" },
+  { panel: "aspects", en: "Aspect table", ru: "Таблица аспектов" },
   { panel: "karakas", en: "Karaka analysis", ru: "Анализ карак" },
   { panel: "arudhas", en: "Arudha analysis", ru: "Анализ арудх" },
   { panel: "readings", en: "Position readings", ru: "Прочтение положений" },

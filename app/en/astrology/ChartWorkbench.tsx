@@ -16,6 +16,7 @@ import { BirthPanchangaView } from "./BirthPanchangaView";
 import { RashiOverlays } from "./RashiOverlays";
 import { ArudhaView, KarakaView } from "./KarakaArudhaView";
 import { AshtakavargaView } from "./AshtakavargaView";
+import { AspectView } from "./AspectView";
 import { MonthPanchangaView } from "./MonthPanchangaView";
 import { YearTransitView } from "./YearTransitView";
 import { SadeSatiView } from "./SadeSatiView";
@@ -41,7 +42,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
   const n = (name: string) => astrologyName(name, locale);
   const result = calculation?.kind === "astrology" ? calculation.result : null;
   const current = result && "dashas" in result ? result : null;
-  const panel = ["aspects", "transits", "navamsha-dasha", "chara-dasha"].includes(data.ui.workbench.panel) ? "panchanga" : data.ui.workbench.panel;
+  const panel = ["transits", "navamsha-dasha", "chara-dasha"].includes(data.ui.workbench.panel) ? "panchanga" : data.ui.workbench.panel;
   const system = current ? data.ui.dashaSystem : "vimshottari";
   const select = (value: ChartPanel) => act({ type: "select-panel", panel: value });
   const pending = (title: string) => <section className={styles.pendingTool}><h3>{title}</h3><p>{t("Calculation not connected yet.", "Расчёт пока не подключён.")}</p></section>;
@@ -53,7 +54,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
     act({ type: "select-dasha-system", system: value });
   };
   const needsNatal = !["month-panchanga", "year-transits", "lunar-forecast"].includes(panel);
-  const known = ["vargas", "panchanga", "periods", "ashtakavarga", "month-panchanga", "transits", "year-transits", "sade-sati", "karakas", "arudhas", "readings"];
+  const known = ["vargas", "panchanga", "periods", "ashtakavarga", "aspects", "month-panchanga", "transits", "year-transits", "sade-sati", "karakas", "arudhas", "readings"];
   const names: Partial<Record<ChartPanel, string>> = Object.fromEntries([...ANALYSIS_TOOLS, ...FORECAST_TOOLS].map(item => [item.panel, item[locale]]));
   const calculatedDate = calculation?.kind === "astrology" ? birthDisplay(calculation.input, locale).date : null;
   const outdated = calculation ? isOutdated(calculation, data) : false;
@@ -93,6 +94,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
       {panel === "readings" && <PlanetConditions result={result} varga={data.ui.varga} locale={locale} onSelect={varga => act({ type: "select-varga", varga })} />}
       {panel === "karakas" && <KarakaView result={result} locale={locale} />}
       {panel === "arudhas" && <ArudhaView result={result} selection={data.ui.arudhas} locale={locale} act={act} />}
+      {panel === "aspects" && result && <AspectView result={result} selection={data.ui.aspects} locale={locale} act={act} />}
       {panel === "year-transits" && <YearTransitView state={data.ui.yearTransits} moment={data.ui.yearTransitMoment} southern={data.ui.southern} busy={busy} locale={locale} hasProfile={!!data.ui.selectedProfileId} act={act} />}
       {panel === "month-panchanga" && <MonthPanchangaView state={data.ui.monthPanchanga} locale={locale} hasProfile={!!data.ui.selectedProfileId} act={act} busy={busy} />}
       {panel === "vargas" && <><h2>{t("Divisional charts", "Дробные карты")}</h2>
