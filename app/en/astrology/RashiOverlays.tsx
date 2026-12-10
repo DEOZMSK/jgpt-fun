@@ -37,7 +37,10 @@ export function RashiOverlays({ natal, mode, transit, locale, southern, act }: {
         <span className={styles.switchTrack} aria-hidden="true"><span /></span><span>{layer === "aspects" ? t("Planetary aspects", "Аспекты планет") : t("Transits", "Транзиты")}</span>
       </button>)}
     </div>
-    {mode === "transits" && (overlay && transit.result ? <TransitMoment key={transit.result.instant.utc} utc={transit.result.instant.utc} locale={locale} act={act} />
+    {mode === "transits" && (transit.result ? <>
+      {!overlay && <p role="status" className={styles.hint}>{t("Apply the saved transit moment to the open chart.", "Примени сохранённый момент транзита для открытой карты.")}</p>}
+      <TransitMoment key={transit.result.instant.utc} utc={transit.result.instant.utc} locale={locale} act={act} />
+    </>
       : <div className={styles.transitMoment}><span role="status">{t("Transit positions are not ready.", "Транзитные положения пока не готовы.")}</span><button type="button" onClick={() => act({ type: "overlay-transit-at", utc: "now" })}>{t("Calculate now", "Рассчитать сейчас")}</button></div>)}
   </section>;
 }

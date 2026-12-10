@@ -35,6 +35,8 @@ identifies the birth details and UTC offset used. The D1 table includes houses,
 and the divisional and period views use the selected result. Use **Saved
 calculations** to reopen a previous result for that chart. Workshop edits are
 separate from the account's birth profile in `/chat`.
+In the workshop, **Analysis → Aspect table** shows Graha and Rashi drishti
+for the selected varga, with their target signs, houses and occupants.
 
 ### Authentication
 
