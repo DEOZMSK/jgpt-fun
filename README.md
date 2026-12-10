@@ -29,6 +29,13 @@ Owner charts, folders, notes and versioned results live
 only in IndexedDB in this browser.
 Clearing browser data loses the collection. No import or synchronization is included.
 
+To test another birth date, time or place, open a workshop chart, choose
+**Edit birth details**, then **Save and calculate**. The displayed result
+identifies the birth details and UTC offset used. The D1 table includes houses,
+and the divisional and period views use the selected result. Use **Saved
+calculations** to reopen a previous result for that chart. Workshop edits are
+separate from the account's birth profile in `/chat`.
+
 ### Authentication
 
 1. Connect the dedicated Descope User Auth resource to JGPT-FUN.

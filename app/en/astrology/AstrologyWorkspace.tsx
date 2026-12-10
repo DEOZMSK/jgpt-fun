@@ -57,8 +57,8 @@ function Workspace({ controller, storage, initialLocale }: { controller: Workspa
   const [drawer, setDrawer] = useState<"edit" | "move" | "settings" | "notes" | "remove" | "calendar" | null>(null);
   const act = (action: WorkspaceAction) => { void controller.dispatch(action); };
   const selected = data.profiles.find(p => p.id === ui.selectedProfileId);
-  const birth = birthDisplay(ui.draft, locale);
-  useOpenedChart(controller, view, section === "chart" && (!requestedProfile || requestedProfile === selected?.id));
+  const birth = selected ? birthDisplay(selected.data, locale) : null;
+  useOpenedChart(controller, view, section === "chart" && drawer !== "edit" && (!requestedProfile || requestedProfile === selected?.id));
   const dirtyProfile = hasUnsavedProfile(data) && !!(ui.draft.name || ui.draft.date);
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -128,6 +128,7 @@ function Workspace({ controller, storage, initialLocale }: { controller: Workspa
     if (dirtyProfile || birthCalculationIssue(selected.data)) { setDrawer("edit"); return; }
     void refreshAstrology(controller);
   };
+  const chartActionDisabled = view.busy || view.saving || editPending || Boolean(view.storageError);
   return <main className={styles.workspace} lang={locale}>
     {process.env.NEXT_PUBLIC_LOCAL_WORKSPACE_ID && <p className={styles.hint} aria-label={t("Local version", "Локальная версия")}>{process.env.NEXT_PUBLIC_LOCAL_WORKSPACE_ID}</p>}
     <div className={styles.referenceShell}>
@@ -158,9 +159,10 @@ function Workspace({ controller, storage, initialLocale }: { controller: Workspa
 
     {section === "chart" && requestedProfile && requestedProfile !== ui.selectedProfileId ? <section className={styles.emptyDesk}><h1>{t("Open chart", "Открытие карты")}</h1><p>{t("This chart has not opened. Resolve the message above or choose a record from your catalog.", "Карта ещё не открылась. Исправь причину в сообщении выше или выбери запись из каталога.")}</p><button type="button" disabled={view.busy} onClick={() => void openProfile(requestedProfile)}>{t("Try opening again", "Открыть ещё раз")}</button><Link href={`${basePath}/charts`}>{t("My charts", "Мои карты")}</Link></section> : section === "chart" && <><div className={styles.referenceProfile}>
       <h1>{selected?.data.name ?? t("New chart", "Новая карта")}</h1>
-      <div className={styles.birthLine}>{selected ? <><div><WorkspaceIcon name="calendar-days" /><span className={styles.birthInstant}>{birth.date} · {birth.time}</span></div><div><WorkspaceIcon name="map-pin" /><span>{ui.draft.place} · <span className={styles.birthInstant}>{birth.offset}</span></span></div></> : <button type="button" onClick={() => setDrawer("edit")}>{t("Enter birth details", "Ввести данные рождения")}</button>}{dirtyProfile && <button type="button" className={styles.draftBadge} onClick={() => setDrawer("edit")}>{t("Unsaved draft", "Несохранённый черновик")}</button>}</div>
+      <div className={styles.birthLine}>{birth && selected ? <><div><WorkspaceIcon name="calendar-days" /><span className={styles.birthInstant}>{birth.date} · {birth.time}</span></div><div><WorkspaceIcon name="map-pin" /><span>{selected.data.place} · <span className={styles.birthInstant}>{birth.offset}</span></span></div></> : <button type="button" onClick={() => setDrawer("edit")}>{t("Enter birth details", "Ввести данные рождения")}</button>}{dirtyProfile && <button type="button" className={styles.draftBadge} onClick={() => setDrawer("edit")}>{t("Unsaved draft", "Несохранённый черновик")}</button>}</div>
       <div className={styles.referenceActions}><BirthdayToggle profile={selected} folders={data.folders} locale={locale} act={act} disabled={view.busy || view.saving || Boolean(view.storageError)} />
-        <button type="button" onClick={() => setDrawer("edit")}>{t("Edit", "Изменить")}</button>
+        <button type="button" disabled={chartActionDisabled} onClick={() => setDrawer("edit")}>{t("Edit birth details", "Изменить данные рождения")}</button>
+        {selected && <button type="button" className={styles.recalculateChart} disabled={chartActionDisabled} onClick={prepareChart}>{astro ? t("Recalculate chart", "Пересчитать карту") : t("Calculate chart", "Рассчитать карту")}</button>}
         <button type="button" disabled={!selected} onClick={() => { setMoveFolder(selected?.data.folderId ?? null); setDrawer("move"); }}>{t("Move", "Переместить")}</button>
         <button type="button" className={styles.removeButton} disabled={!selected || view.busy || view.saving} onClick={() => { void controller.dispatch({ type: "request-profile-deletion" }).then(token => { if (token) setDrawer("remove"); }); }}>{t("Delete", "Удалить")}</button>
         <button type="button" aria-label={t("Chart settings", "Настройки карты")} onClick={() => setDrawer("settings")}><WorkspaceIcon name="settings" /></button>
@@ -189,8 +191,6 @@ function Workspace({ controller, storage, initialLocale }: { controller: Workspa
           <button type="button" className={styles.secondary} onClick={close}>{t("Cancel", "Отмена")}</button></div>
       </fieldset>}
       {drawer === "settings" && <><div className={styles.compactActions} role="group" aria-label={t("Chart style", "Вид карты")}><button type="button" aria-pressed={!ui.southern} onClick={() => act({ type: "chart-style", southern: false })}>{t("Northern", "Северная")}</button><button type="button" aria-pressed={ui.southern} onClick={() => act({ type: "chart-style", southern: true })}>{t("Southern", "Южная")}</button></div>
-        <button type="button" className={styles.primary} disabled={view.busy || view.saving || !!view.storageError || !selected} onClick={() => { close(); prepareChart(); }}>{astro ? t("Update calculation", "Обновить расчёт") : t("Calculate chart", "Рассчитать карту")}</button>
-        <p className={styles.hint}>{t("A new result is added to Saved calculations. Earlier results are preserved.", "Новый результат добавится в «Сохранённые расчёты». Предыдущие результаты останутся доступны.")}</p>
         <CalculationProfiles result={chart} locale={locale} /></>}
     </WorkbenchDialog>}
     <footer className={styles.workspaceFooter}><span>JGPT-FUN · AGPL-3.0-or-later</span><a href={process.env.NEXT_PUBLIC_SOURCE_URL || "https://github.com/DEOZMSK/jgpt-fun"} target="_blank" rel="noopener noreferrer">{t("Source code of this version", "Исходники этой версии")}</a><Link href={`/${locale}/about`}>{t("About and data", "О лаборатории и данных")}</Link></footer>
