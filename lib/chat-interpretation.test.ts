@@ -82,15 +82,18 @@ test("selects the exact Vimshottari and Yogini branches at a deep boundary", () 
 });
 
 test("selects a dated geocentric transit and preserves both natal house references", () => {
-  const { audit, input, source } = select("Compare D10 and the transits on 2027-03-20 12:15 UTC");
+  const { audit, input, source } = select("On 2027-03-20 12:15 UTC, give Jupiter’s signs in my D10 and D60, the active Yogini Sukshmadasha lord, and transiting Jupiter’s sidereal sign.");
   assert.ok(audit.transit?.kind === "moment");
+  assert.deepEqual(audit.charts.map(chart => chart.varga), ["D1", "D10", "D60"]);
+  assert.equal(audit.dashas[0]?.system, "yogini");
+  assert.equal(audit.dashas[0]?.periods.length, 4);
   const expected = calculateTransit({ date: "2027-03-20", time: "12:15:00",
     timezone: "Etc/UTC", utcOffsetMinutes: 0, latitude: birth.latitude, longitude: birth.longitude, place: birth.place, nodes: birth.nodes });
   assert.equal(audit.transit.at, expected.instant.utc);
   assert.deepEqual(audit.transit.positions.map(p => [p.planet, p.degree]), expected.planets.map(p => [p.name, p.degree]));
   assert.equal(input.evidence.transits?.kind, "moment");
   const followUp = planReading("А на 20 марта 2027?", now, birth.timezone, source);
-  assert.deepEqual(followUp.charts, ["D1", "D10"]);
+  assert.deepEqual(followUp.charts, ["D1", "D10", "D60"]);
   assert.equal(followUp.mode, "moment");
   assert.equal(followUp.date?.at.toFormat("yyyy-MM-dd HH:mm"), "2027-03-20 12:00");
   assert.equal(planReading("Где сейчас Сатурн?", now, birth.timezone).mode, "moment");
