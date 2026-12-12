@@ -95,7 +95,7 @@ export function planReading(question: string, now: Date, timezone: string, previ
   const planets = EVENT_PLANETS.filter((p, i) => new RegExp(`\\b${p.toLowerCase()}\\b`, "u").test(q) || russianPlanets[i].test(q));
   const allPlanets = /all (?:the )?planets|все планеты|всех планет/u.test(q);
   const relativeMoment = /\b(?:now|today|currently|tomorrow|yesterday)\b|сейчас|сегодня|завтра|вчера/u.test(q);
-  const transits = /\btransits?\b|транзит/u.test(q) || (!sade && (station || ingress ||
+  const transits = /\btransit(?:s|ing|ed)?\b|транзит/u.test(q) || (!sade && (station || ingress ||
     (planets.length > 0 && (relativeMoment || date?.day || date?.wholeYear || date?.month) &&
       /\b(?:where|position|which sign|moving)\b|где|положени|в каком знаке/u.test(q))));
   if (sade && (ingress || station || (transits && planets.some(planet => planet !== "Saturn")))) {
