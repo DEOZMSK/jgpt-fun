@@ -9,6 +9,7 @@ module.exports = {
     '/api/astrology/places': ['./.generated/chat-places/*.gz'],
     '/api/chat/places': ['./.generated/chat-places/*.gz'],
     '/api/chat/birth-profile': ['./.generated/chat-places/*.gz'],
+    '/api/chat/ask': ['./work/astrology/ephe/sepl_18.se1', './work/astrology/ephe/semo_18.se1', './node_modules/sweph/prebuilds/linux-x64/**'],
     '/api/chat/prepare-reading': ['./work/astrology/ephe/sepl_18.se1', './work/astrology/ephe/semo_18.se1', './node_modules/sweph/prebuilds/linux-x64/**']
   },
   outputFileTracingExcludes: { '*': ['./.git/**', './.generated/places/**', './node_modules/sweph/prebuilds/win32-*/**', './node_modules/sweph/prebuilds/darwin-*/**'] },

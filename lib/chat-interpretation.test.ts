@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { VARGAS } from "./astrology/contracts";
 import { dashaChildren } from "./astrology/dasha";
 import { calculateAstrology } from "./astrology/engine-core";
+import { sadeSatiIntervals } from "./astrology/sade-sati";
+import { calculateSaturnTransits } from "./astrology/saturn-transit-core";
+import { calculateTransit } from "./astrology/transit-core";
+import { calculateYearTransits } from "./astrology/year-transit-core";
 import { askForInterpretation, interpretationEvidence } from "./chat-interpretation";
 import { readingAudit } from "./chat-reading-audit";
+import { calculateChatReadingFacts, calculateReadingSource } from "./chat-reading-calculation";
+import { planReading } from "./chat-reading-plan";
+import { validReadingSource } from "./chat-reading-source";
 import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, withinHistoryWindow, type StoredReadingTurn } from "./chat-thread";
 
 const fixture = JSON.parse(readFileSync("tests/global-baseline.json", "utf8")).cases[0].input;
@@ -25,29 +33,92 @@ const sampleTurn: StoredReadingTurn = {
   id: firstId, at: "2026-12-05T00:00:00.000Z", question: "What does D9 suggest?",
   answer: "Consider your strengths first.", basis: [], chartKey,
 };
+const birth = { ...result.birth, placeId: null };
+const chart = { facts: calculateChatReadingFacts(birth), digest: "b".repeat(64) };
+const now = new Date("2026-12-05T00:00:00Z");
 
-test("uses real D1 and D9 facts and follows an exact Vimshottari boundary", () => {
-  const major = stored.vimshottari.periods[1];
-  const children = dashaChildren(major);
-  const { evidence, periods } = interpretationEvidence(stored, new Date(children[1].start));
-  assert.equal(evidence.D1.length, 10);
-  assert.equal(evidence.D9.length, 10);
-  assert.equal(evidence.D1.find((fact) => fact.planet === "Moon")?.nakshatra, result.planets.find((planet) => planet.name === "Moon")?.nakshatra);
-  assert.equal(evidence.D9.find((fact) => fact.planet === "Jupiter")?.house, result.facts.vargas.D9.find((fact) => fact.name === "Jupiter")?.house);
-  assert.deepEqual(evidence.currentVimshottari, [
-    { id: "Mahadasha", lord: major.lord, startsOnUtc: major.start.slice(0, 10), endsOnUtc: major.end.slice(0, 10) },
-    { id: "Antardasha", lord: children[1].lord, startsOnUtc: children[1].start.slice(0, 10), endsOnUtc: children[1].end.slice(0, 10) },
-  ]);
-  assert.deepEqual(periods[1], { id: "Antardasha", lord: children[1].lord, start: children[1].start, end: children[1].end });
-  assert.deepEqual(interpretationEvidence(stored, new Date(stored.vimshottari.periods.at(-1)!.end)).evidence.currentVimshottari, []);
+function select(question: string, at = now, calculation: { facts: unknown; digest: string } = chart) {
+  const plan = planReading(question, at, birth.timezone);
+  const source = calculateReadingSource(calculation, plan, birth, at);
+  assert.ok(validReadingSource(source));
+  const turn = { ...sampleTurn, question, at: at.toISOString(), source };
+  const audit = readingAudit(turn, calculation);
+  assert.ok(audit?.format === 2);
+  return { source, turn, audit, input: interpretationEvidence(audit) };
+}
+
+test("selects each supported varga and passes only the selected workshop calculations", () => {
+  for (const varga of VARGAS) {
+    const { audit, input } = select(`What house is Jupiter in on my ${varga}?`);
+    assert.deepEqual(input.evidence.charts.map(c => c.varga), varga === "D1" ? ["D1"] : ["D1", varga]);
+    assert.deepEqual(audit.charts.at(-1)?.rows, varga === "D1" ? result.facts.natal : result.facts.vargas[varga]);
+    assert.equal(input.evidence.dashas.length, 0);
+    assert.equal(input.evidence.transits, undefined);
+  }
+  assert.deepEqual(planReading("Что по карьере?", now, birth.timezone).charts, ["D1", "D10"]);
+  assert.deepEqual(planReading("Compare D9 and D60", now, birth.timezone).charts, ["D1", "D9", "D60"]);
+  const excess = planReading("Show D2, D3, D4, D5, D6 and D81", now, birth.timezone);
+  assert.equal(excess.charts.length, 5);
+  assert.match(excess.notices.join(" "), /D81.*four divisional/u);
+  const manyUnknown = select(Array.from({ length: 40 }, (_, i) => `D${70 + i}`).join(" "));
+  assert.equal(manyUnknown.audit.charts.length, 1);
+  assert.equal(manyUnknown.audit.notices.length, 1);
+});
+
+test("selects the exact Vimshottari and Yogini branches at a deep boundary", () => {
+  for (const system of ["vimshottari", "yogini"] as const) {
+    const major = result.dashas[system].periods[1];
+    const minor = dashaChildren(major)[1];
+    const child = dashaChildren(minor)[1];
+    const leaf = dashaChildren(child)[1];
+    const { audit, input } = select(`Show my ${system} Sukshmadasha`, new Date(leaf.start));
+    assert.deepEqual(audit.dashas[0].periods, [major, minor, child, leaf]);
+    assert.equal(input.evidence.dashas[0].periods[3].startUtc, leaf.start);
+    assert.equal(input.evidence.dashas[0].periods[3].endUtc, leaf.end);
+    const beforeTimeline = new Date(Date.parse(result.dashas[system].periods[0].start) - 1);
+    assert.deepEqual(select(`Show my ${system} dasha`, beforeTimeline).audit.dashas[0].periods, []);
+  }
+  assert.equal(select("Compare Vimshottari and Yogini").audit.dashas.length, 2);
+});
+
+test("selects a dated geocentric transit and preserves both natal house references", () => {
+  const { audit, input, source } = select("Compare D10 and the transits on 2027-03-20 12:15 UTC");
+  assert.ok(audit.transit?.kind === "moment");
+  const expected = calculateTransit({ date: "2027-03-20", time: "12:15:00",
+    timezone: "Etc/UTC", utcOffsetMinutes: 0, latitude: birth.latitude, longitude: birth.longitude, place: birth.place, nodes: birth.nodes });
+  assert.equal(audit.transit.at, expected.instant.utc);
+  assert.deepEqual(audit.transit.positions.map(p => [p.planet, p.degree]), expected.planets.map(p => [p.name, p.degree]));
+  assert.equal(input.evidence.transits?.kind, "moment");
+  const followUp = planReading("А на 20 марта 2027?", now, birth.timezone, source);
+  assert.deepEqual(followUp.charts, ["D1", "D10"]);
+  assert.equal(followUp.mode, "moment");
+  assert.equal(followUp.date?.at.toFormat("yyyy-MM-dd HH:mm"), "2027-03-20 12:00");
+  assert.equal(planReading("Transit on 2027-11-07 01:30", now, "America/New_York").date, null);
+  assert.equal(planReading("Transit on 2027-02-30", now, birth.timezone).date, null);
+});
+
+test("archives the workshop's filtered annual events and Sade Sati intervals", () => {
+  const year = calculateYearTransits({ year: 2027, timezone: birth.timezone, nodes: birth.nodes });
+  const annual = select("When does Jupiter enter a sign in 2027?").audit.transit;
+  assert.ok(annual?.kind === "year");
+  assert.deepEqual(annual.events.map(e => e.at), year.events.filter(e => e.planet === "Jupiter" && e.kind === "ingress").map(e => e.at.utc));
+  const moon = select("Moon ingress in 2027").audit.transit;
+  assert.ok(moon?.kind === "year");
+  assert.equal(moon.events.length, 32);
+  assert.ok(moon.matched > moon.events.length);
+  const sade = select("Когда Саде-Сати в 2027?").audit.transit;
+  assert.ok(sade?.kind === "sade-sati");
+  const saturn = calculateSaturnTransits({ fromYear: 2019, toYear: 2035, timezone: birth.timezone });
+  const expected = sadeSatiIntervals(saturn, result.facts.natal.find(p => p.name === "Moon")!.longitude);
+  assert.deepEqual(sade.intervals.map(i => [i.start, i.end]), expected.map(i => [i.start.utc, i.end.utc]));
 });
 
 test("rejects untrusted periods, missing facts and client attempts to supply chat data", () => {
-  const asOf = new Date("2026-12-05T00:00:00Z");
-  assert.throws(() => interpretationEvidence({ ...stored, natal: stored.natal.slice(1) }, asOf));
-  assert.throws(() => interpretationEvidence({
-    ...stored, vimshottari: { periods: [{ ...stored.vimshottari.periods[0], lord: "Untrusted text" }] },
-  }, asOf));
+  assert.throws(() => select("D9", now, { ...chart, facts: { ...chart.facts, natal: stored.natal.slice(1) } }));
+  assert.throws(() => select("Vimshottari", now, { ...chart, facts: {
+    ...chart.facts, dashas: { ...chart.facts.dashas, vimshottari: { ...stored.vimshottari,
+      periods: [{ ...stored.vimshottari.periods[0], lord: "Untrusted text" }] } },
+  } }));
   const draft = { id: firstId, previousTurnId: null, question: "  What does my D9 suggest?  " };
   assert.equal(parseReadingRequest(draft)?.question, "What does my D9 suggest?");
   assert.equal(parseReadingRequest({ ...draft, question: "x".repeat(501) }), null);
@@ -83,23 +154,23 @@ test("uses only three bounded turns for the same chart and hides storage identif
 test("audits the immutable chart and exact period selected before an answer crosses a boundary", () => {
   const period = dashaChildren(stored.vimshottari.periods[1])[0];
   const asOf = new Date(Date.parse(period.end) - 1);
-  const { evidence, periods } = interpretationEvidence(stored, asOf);
-  const chart = { facts: stored, digest: "b".repeat(64) };
-  const turn = { ...sampleTurn, at: period.end, source: { asOf: asOf.toISOString(), digest: chart.digest, periods } };
+  const old = select("D9 and Vimshottari", asOf);
+  const turn = { ...old.turn, at: period.end };
   const audit = readingAudit(turn, chart);
-  assert.ok(audit);
-  assert.deepEqual(audit.natal, result.facts.natal);
-  assert.deepEqual(audit.navamsha, result.facts.vargas.D9);
-  assert.equal(audit.source?.periods[1].end, period.end);
-  assert.equal(evidence.currentVimshottari[1].endsOnUtc, period.end.slice(0, 10));
+  assert.ok(audit?.format === 2);
+  assert.deepEqual(audit.charts[0].rows, result.facts.natal);
+  assert.deepEqual(audit.charts[1].rows, result.facts.vargas.D9);
+  assert.equal(audit.dashas[0].periods[1].end, period.end);
+  assert.equal(old.input.evidence.dashas[0].periods[1].endUtc, period.end);
   assert.equal(readingAudit(turn, { ...chart, digest: "c".repeat(64) }), null);
-  assert.equal(readingAudit({ ...turn, source: { ...turn.source, asOf: period.end } }, chart), null);
+  const bad = { ...turn.source.dashas[0], at: period.end };
+  assert.equal(readingAudit({ ...turn, source: { ...turn.source, dashas: [bad] } }, chart), null);
 });
 
 test("can inspect a legacy answer without assigning it an invented period selection", () => {
   const chart = { facts: stored, digest: "b".repeat(64) };
   const audit = readingAudit(sampleTurn, chart);
-  assert.ok(audit);
+  assert.ok(audit?.format === 1);
   assert.deepEqual(audit.mahadashas, stored.vimshottari.periods);
   assert.equal(audit.source, null);
   assert.equal(readingAudit(sampleTurn, { ...chart, facts: { ...stored, natal: [] } }), null);
@@ -115,35 +186,35 @@ function mockResponse(answer: string, references: string[]) {
 }
 
 test("sends only question, limited context and evidence, then resolves citations server-side", async () => {
-  const { evidence } = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
+  const { input } = select("D10 and transits on 2027-03-20");
+  const { evidence, labels } = input;
   const question = "What does my Moon placement suggest?";
   const previousTurns = readingContext([sampleTurn], chartKey);
-  const reading = await askForInterpretation("test-key", question, evidence, previousTurns, async (url, payload) => {
+  const reading = await askForInterpretation("test-key", question, input, previousTurns, async (url, payload) => {
     assert.equal(url, "https://api.openai.com/v1/responses");
     assert.equal(payload?.redirect, "error");
     const body = JSON.parse(String(payload?.body));
     assert.equal(body.store, false);
     assert.equal(body.max_output_tokens, 650);
     assert.equal(body.tools, undefined);
-    assert.deepEqual(body.text.format.schema.properties.references.items.enum,
-      [...evidence.D1, ...evidence.D9, ...evidence.currentVimshottari].map((fact) => fact.id));
-    assert.deepEqual(JSON.parse(body.input), { question, previousTurns, chartFacts: evidence });
-    for (const sensitive of [stored.birth.utc, stored.birth.place, stored.accountId, chartKey, firstId, '"birthBalance"', '"latitude"', '"longitude"']) {
+    assert.deepEqual(body.text.format.schema.properties.references.items.enum, [...labels.keys()]);
+    assert.deepEqual(JSON.parse(body.input), JSON.parse(JSON.stringify({ question, previousTurns, chartFacts: evidence })));
+    for (const sensitive of [stored.birth.utc, stored.birth.place, stored.accountId, chartKey, firstId,
+      '"birthBalance"', '"latitude"', '"longitude"', '"timezone"', '"digest"', '"timeline"']) {
       assert.ok(!body.input.includes(sensitive));
     }
-    return mockResponse("A test interpretation.", ["D1-Moon", "D1-Moon"]);
+    return mockResponse("A test interpretation.", ["D10-Moon", "transit-Mars", "D10-Moon"]);
   });
-  const moon = evidence.D1.find((fact) => fact.id === "D1-Moon")!;
-  assert.deepEqual(reading, { answer: "A test interpretation.", basis: [`D1 · Moon in ${moon.sign}, house ${moon.house}`] });
+  assert.deepEqual(reading, { answer: "A test interpretation.", basis: [labels.get("D10-Moon"), labels.get("transit-Mars")] });
 });
 
 test("rejects unknown evidence references and incomplete provider output", async () => {
-  const { evidence } = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
-  await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
+  const { input } = select("Question");
+  await assert.rejects(askForInterpretation("test-key", "Question", input, [], async () =>
     mockResponse("Unusable interpretation.", ["D10-Mars"])), /Unknown reading reference/);
-  await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
+  await assert.rejects(askForInterpretation("test-key", "Question", input, [], async () =>
     Response.json({ status: "incomplete" })), /No complete reading/);
-  await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
+  await assert.rejects(askForInterpretation("test-key", "Question", input, [], async () =>
     Response.json({ error: { code: "insufficient_quota", message: "private provider text" } }, { status: 429 })), {
     status: 429, category: "insufficient_quota", message: "Reading provider unavailable",
   });

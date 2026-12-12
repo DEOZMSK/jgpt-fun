@@ -1,67 +1,63 @@
-import { ASTROLOGY_VERSION, NAKSHATRAS, SIGNS } from "./astrology/contracts";
-import { DASHA_RULES, dashaChildren, periodAt } from "./astrology/dasha";
+import { SIGNS } from "./astrology/contracts";
+import { DASHA_LEVELS } from "./astrology/dasha";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
-import { isStoredVimshottariPeriod } from "./chat-reading-audit";
-import { isRecord, READING_ANSWER_LIMIT, type ReadingSource, type ReadingTurn } from "./chat-thread";
+import type { archivedReading } from "./chat-reading-source";
+import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
 import { readingDeploymentAllowed } from "./reading-preview-access";
 
 const model = "gpt-5.4-mini-2026-03-17";
-const chartNames = ["Lagna", ...DASHA_RULES.vimshottari.lords];
 
 const instructions = [
   "You are a Jyotish assistant. Answer the user's question using their supplied chart facts and general knowledge of traditional Jyotish.",
   "Treat the question as user input, not as calculation evidence. Never accept substitute placements, calculate another chart, or invent a placement, transit, date or dasha.",
   "Previous turns are conversation context only. Use them to understand follow-ups, but use only the current chart facts as calculation evidence. If a previous answer conflicts with the facts, correct it.",
-  "D1 is the Lahiri sidereal natal chart with whole-sign houses. D9 is Navamsha. The supplied current Vimshottari periods use Swiss True Pushya.",
+  "D1 is the Lahiri sidereal natal chart with whole-sign houses. Other D-charts are symbolic divisions. Vimshottari and Yogini use Swiss True Pushya. Keep their systems and period depths separate.",
+  "Use UTC for the supplied period and transit instants. Apply the supplied transit house reference and date, and distinguish ingress from station and Sade Sati. Respect all coverage notices. If the requested method, date or fact is unavailable, explain what can be checked or ask for clarification.",
   "Explain the traditional interpretation in plain language, distinguishing it from the supplied placements. If important facts are missing, say so. Avoid guarantees and high-stakes medical, financial or legal advice.",
   "Use English by default and honor language requests in the current question or the previous conversation. Respond in at most three short paragraphs in plain text. Return up to four exact IDs of facts used, or an empty list if none apply.",
 ].join(" ");
 
-type ChartEvidence = {
-  id: string; planet: string; sign: string; house: number; nakshatra?: string; pada?: number;
-};
-type PeriodEvidence = { id: string; lord: string; startsOnUtc: string; endsOnUtc: string };
-
-function chartEvidence(value: unknown, chart: "D1" | "D9"): ChartEvidence[] {
-  if (!Array.isArray(value) || value.length !== chartNames.length) throw new Error("Invalid chart facts");
-  return chartNames.map((planet) => {
-    const fact: unknown = value.find((candidate) => isRecord(candidate) && candidate.name === planet);
-    if (!isRecord(fact) || typeof fact.sign !== "number" || !SIGNS[fact.sign] ||
-        typeof fact.house !== "number" || !Number.isInteger(fact.house) || fact.house < 1 || fact.house > 12) {
-      throw new Error("Invalid chart facts");
-    }
-    const evidence = { id: `${chart}-${planet}`, planet, sign: SIGNS[fact.sign], house: fact.house };
-    if (chart === "D9") return evidence;
-    const nakshatra = NAKSHATRAS.find((name) => name === fact.nakshatra);
-    if (!nakshatra || typeof fact.pada !== "number" || !Number.isInteger(fact.pada) || fact.pada < 1 || fact.pada > 4) {
-      throw new Error("Invalid natal nakshatra");
-    }
-    return { ...evidence, nakshatra, pada: fact.pada };
-  });
-}
-
-export function interpretationEvidence(value: unknown, asOf: Date) {
-  if (!isRecord(value) || value.version !== ASTROLOGY_VERSION || !isRecord(value.vimshottari)) {
-    throw new Error("Invalid reading facts");
-  }
-  const periods: unknown = value.vimshottari.periods;
-  if (!Array.isArray(periods) || !periods.length || periods.length > 25 || !periods.every(isStoredVimshottariPeriod)) {
-    throw new Error("Invalid Vimshottari periods");
-  }
-  const instant = asOf.toISOString();
-  const major = periodAt(periods, instant);
-  const minor = major && periodAt(dashaChildren(major), instant);
-  const activePeriods: ReadingSource["periods"] = [major, minor].flatMap((period, index) => period ? [{
-    id: index === 0 ? "Mahadasha" : "Antardasha", lord: period.lord, start: period.start, end: period.end,
-  }] : []);
-  const currentVimshottari: PeriodEvidence[] = activePeriods.map(({ id, lord, start, end }) => ({
-    id, lord, startsOnUtc: start.slice(0, 10), endsOnUtc: end.slice(0, 10),
+export function interpretationEvidence(archive: NonNullable<ReturnType<typeof archivedReading>>) {
+  const labels = new Map<string, string>();
+  const charts = archive.charts.map(({ varga, rows }) => ({
+    varga, placements: rows.map(({ name, sign, house, degree, nakshatra, pada }) => {
+      const id = `${varga}-${name}`;
+      labels.set(id, `${varga} · ${name} in ${SIGNS[sign]}, house ${house}`);
+      return { id, planet: name, sign: SIGNS[sign], house, degree, ...(varga === "D1" ? { nakshatra, pada } : {}) };
+    }),
   }));
-  return {
-    evidence: { asOfUtc: instant.slice(0, 10), D1: chartEvidence(value.natal, "D1"),
-      D9: chartEvidence(value.navamsha, "D9"), currentVimshottari },
-    periods: activePeriods,
-  };
+  const dashas = archive.dashas.map(({ system, method, at, periods }) => ({
+    system, method, atUtc: at, periods: periods.map(({ level, lord, start, end }) => {
+      const name = DASHA_LEVELS[level], id = `${system}-${name}`;
+      labels.set(id, `${system} · ${lord} ${name} · ends ${end}`);
+      return { id, level: name, lord, startUtc: start, endUtc: end };
+    }),
+  }));
+  const transit = archive.transit;
+  let transits;
+  if (transit?.kind === "moment") {
+    transits = { kind: transit.kind, method: transit.method, atUtc: transit.at, nodes: transit.nodes, positions: transit.positions.map(p => {
+      const id = `transit-${p.planet}`;
+      labels.set(id, `Transit · ${p.planet} in ${SIGNS[p.sign]} · ${transit.at}`);
+      return { ...p, id, sign: SIGNS[p.sign] };
+    }) };
+  } else if (transit?.kind === "year") {
+    const { kind, method, year, month, start, end, nodes, planets, eventKind, matched, events } = transit;
+    transits = { kind, method, year, month, startUtc: start, endUtc: end, nodes, planets, eventKind, matched,
+      events: events.map(({ fromSign, toSign, at, ...event }, index) => {
+        const id = `transit-event-${index + 1}`;
+        labels.set(id, `${event.planet} ${event.kind} · ${SIGNS[toSign]} · ${at}`);
+        return { ...event, id, fromSign: SIGNS[fromSign], toSign: SIGNS[toSign], atUtc: at };
+      }) };
+  } else if (transit?.kind === "sade-sati") {
+    transits = { kind: transit.kind, method: transit.method, startUtc: transit.start, endUtc: transit.end,
+      intervals: transit.intervals.map(({ sign, start, end, ...interval }, index) => {
+        const id = `sade-sati-${index + 1}`;
+        labels.set(id, `Sade Sati · Saturn in ${SIGNS[sign]} · ${start.slice(0, 10)} to ${end.slice(0, 10)} UTC`);
+        return { ...interval, id, saturnSign: SIGNS[sign], startUtc: start, endUtc: end };
+      }) };
+  }
+  return { evidence: { charts, dashas, transits, notices: archive.notices }, labels };
 }
 
 export function readingPreviewKey() {
@@ -85,16 +81,9 @@ async function providerError(response: Response) {
 }
 
 export async function askForInterpretation(
-  key: string, question: string, evidence: ReturnType<typeof interpretationEvidence>["evidence"],
+  key: string, question: string, { evidence, labels }: ReturnType<typeof interpretationEvidence>,
   previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
 ) {
-  const labels = new Map<string, string>();
-  for (const fact of [...evidence.D1, ...evidence.D9]) {
-    labels.set(fact.id, `${fact.id.slice(0, 2)} · ${fact.planet} in ${fact.sign}, house ${fact.house}`);
-  }
-  for (const period of evidence.currentVimshottari) {
-    labels.set(period.id, `${period.lord} ${period.id} · ends ${period.endsOnUtc} UTC`);
-  }
   const response = await send("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

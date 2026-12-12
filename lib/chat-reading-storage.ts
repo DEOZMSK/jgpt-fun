@@ -12,14 +12,14 @@ export function chatReadingFingerprint(birth: ChatBirth) {
   return createHash("sha256").update(JSON.stringify(input)).digest("hex");
 }
 
-function readingPath(accountKey: string, chartKey: string) {
+function readingPath(accountKey: string, chartKey: string, format: 1 | 2) {
   if (!/^[a-f0-9]{64}$/.test(accountKey) || !/^[a-f0-9]{64}$/.test(chartKey)) throw new Error("Invalid storage key");
-  return `reading-facts/v1/${accountKey}/${chartKey}.json`;
+  return `reading-facts/v${format}/${accountKey}/${chartKey}.json`;
 }
 
-export async function hasChatReading(accountKey: string, birth: ChatBirth) {
+export async function hasChatReading(accountKey: string, birth: ChatBirth, format: 1 | 2 = 1) {
   try {
-    await head(readingPath(accountKey, chatReadingFingerprint(birth)));
+    await head(readingPath(accountKey, chatReadingFingerprint(birth), format));
     return true;
   } catch (error) {
     if (error instanceof BlobNotFoundError) return false;
@@ -27,8 +27,8 @@ export async function hasChatReading(accountKey: string, birth: ChatBirth) {
   }
 }
 
-export async function readChatReading(accountKey: string, chartKey: string) {
-  const result = await get(readingPath(accountKey, chartKey), privateRead);
+export async function readChatReading(accountKey: string, chartKey: string, format: 1 | 2 = 1) {
+  const result = await get(readingPath(accountKey, chartKey, format), privateRead);
   if (result?.statusCode !== 200) return null;
   const body = await readBoundedUtf8Stream(result.stream, 128 * 1024);
   return { facts: JSON.parse(body) as unknown, digest: createHash("sha256").update(body).digest("hex") };
@@ -56,10 +56,10 @@ export async function reserveReadingAttempt({ firstSlot, lastSlot }: ReadingPrev
 
 export async function saveChatReading(accountKey: string, birth: ChatBirth, facts: ReturnType<typeof calculateChatReadingFacts>) {
   try {
-    await put(readingPath(accountKey, chatReadingFingerprint(birth)), JSON.stringify(facts), {
+    await put(readingPath(accountKey, chatReadingFingerprint(birth), 2), JSON.stringify(facts), {
       access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
     });
   } catch (error) {
-    if (!await hasChatReading(accountKey, birth)) throw error;
+    if (!await hasChatReading(accountKey, birth, 2)) throw error;
   }
 }
