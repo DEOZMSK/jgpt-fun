@@ -95,6 +95,12 @@ Completed exchanges and their calculation references are written to private
 Blob with a 365-day TTL and restored after sign-in on another device. History
 starts with this release. The app does not take payments.
 
+The owner can open **Открыть расчёт в мастерской** under an answer in their
+own chat. The read-only view opens the private D1, D9 and Vimshottari calculation
+linked to that turn. New turns preserve the input digest, exact period selection
+time and period boundaries. Earlier turns show their saved timeline and original
+citations. The exact active period selection time is unavailable for those turns.
+
 Questions are limited to 500 characters. Each OpenAI request has a 650-token
 output cap. A conditional per-account Blob lease serializes submissions. A
 retry with the same turn ID returns the already saved exchange instead of

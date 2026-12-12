@@ -4,12 +4,14 @@ import test from "node:test";
 import { dashaChildren } from "./astrology/dasha";
 import { calculateAstrology } from "./astrology/engine-core";
 import { askForInterpretation, interpretationEvidence } from "./chat-interpretation";
+import { readingAudit } from "./chat-reading-audit";
 import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, withinHistoryWindow, type StoredReadingTurn } from "./chat-thread";
 
 const fixture = JSON.parse(readFileSync("tests/global-baseline.json", "utf8")).cases[0].input;
 const result = calculateAstrology(fixture);
 const stored = {
   version: result.version,
+  engineVersion: result.engineVersion,
   natal: result.facts.natal,
   navamsha: result.facts.vargas.D9,
   vimshottari: result.dashas.vimshottari,
@@ -27,7 +29,7 @@ const sampleTurn: StoredReadingTurn = {
 test("uses real D1 and D9 facts and follows an exact Vimshottari boundary", () => {
   const major = stored.vimshottari.periods[1];
   const children = dashaChildren(major);
-  const evidence = interpretationEvidence(stored, new Date(children[1].start));
+  const { evidence, periods } = interpretationEvidence(stored, new Date(children[1].start));
   assert.equal(evidence.D1.length, 10);
   assert.equal(evidence.D9.length, 10);
   assert.equal(evidence.D1.find((fact) => fact.planet === "Moon")?.nakshatra, result.planets.find((planet) => planet.name === "Moon")?.nakshatra);
@@ -36,7 +38,8 @@ test("uses real D1 and D9 facts and follows an exact Vimshottari boundary", () =
     { id: "Mahadasha", lord: major.lord, startsOnUtc: major.start.slice(0, 10), endsOnUtc: major.end.slice(0, 10) },
     { id: "Antardasha", lord: children[1].lord, startsOnUtc: children[1].start.slice(0, 10), endsOnUtc: children[1].end.slice(0, 10) },
   ]);
-  assert.deepEqual(interpretationEvidence(stored, new Date(stored.vimshottari.periods.at(-1)!.end)).currentVimshottari, []);
+  assert.deepEqual(periods[1], { id: "Antardasha", lord: children[1].lord, start: children[1].start, end: children[1].end });
+  assert.deepEqual(interpretationEvidence(stored, new Date(stored.vimshottari.periods.at(-1)!.end)).evidence.currentVimshottari, []);
 });
 
 test("rejects untrusted periods, missing facts and client attempts to supply chat data", () => {
@@ -69,9 +72,37 @@ test("uses only three bounded turns for the same chart and hides storage identif
   assert.deepEqual(context.map((turn) => turn.question), ["Second", "Third", "Fourth"]);
   assert.ok(context.every((turn) => turn.answer.length === 1600 && Object.keys(turn).length === 2));
   assert.equal("chartKey" in visibleReadingTurns([sampleTurn])[0], false);
+  assert.equal("source" in visibleReadingTurns([{ ...sampleTurn, source: {
+    asOf: sampleTurn.at, digest: "b".repeat(64), periods: [],
+  } }])[0], false);
   const anniversary = Date.parse("2027-12-05T00:00:00.000Z");
   assert.equal(withinHistoryWindow(sampleTurn.at, anniversary - 1), true);
   assert.equal(withinHistoryWindow(sampleTurn.at, anniversary), false);
+});
+
+test("audits the immutable chart and exact period selected before an answer crosses a boundary", () => {
+  const period = dashaChildren(stored.vimshottari.periods[1])[0];
+  const asOf = new Date(Date.parse(period.end) - 1);
+  const { evidence, periods } = interpretationEvidence(stored, asOf);
+  const chart = { facts: stored, digest: "b".repeat(64) };
+  const turn = { ...sampleTurn, at: period.end, source: { asOf: asOf.toISOString(), digest: chart.digest, periods } };
+  const audit = readingAudit(turn, chart);
+  assert.ok(audit);
+  assert.deepEqual(audit.natal, result.facts.natal);
+  assert.deepEqual(audit.navamsha, result.facts.vargas.D9);
+  assert.equal(audit.source?.periods[1].end, period.end);
+  assert.equal(evidence.currentVimshottari[1].endsOnUtc, period.end.slice(0, 10));
+  assert.equal(readingAudit(turn, { ...chart, digest: "c".repeat(64) }), null);
+  assert.equal(readingAudit({ ...turn, source: { ...turn.source, asOf: period.end } }, chart), null);
+});
+
+test("can inspect a legacy answer without assigning it an invented period selection", () => {
+  const chart = { facts: stored, digest: "b".repeat(64) };
+  const audit = readingAudit(sampleTurn, chart);
+  assert.ok(audit);
+  assert.deepEqual(audit.mahadashas, stored.vimshottari.periods);
+  assert.equal(audit.source, null);
+  assert.equal(readingAudit(sampleTurn, { ...chart, facts: { ...stored, natal: [] } }), null);
 });
 
 function mockResponse(answer: string, references: string[]) {
@@ -84,7 +115,7 @@ function mockResponse(answer: string, references: string[]) {
 }
 
 test("sends only question, limited context and evidence, then resolves citations server-side", async () => {
-  const evidence = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
+  const { evidence } = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
   const question = "What does my Moon placement suggest?";
   const previousTurns = readingContext([sampleTurn], chartKey);
   const reading = await askForInterpretation("test-key", question, evidence, previousTurns, async (url, payload) => {
@@ -107,7 +138,7 @@ test("sends only question, limited context and evidence, then resolves citations
 });
 
 test("rejects unknown evidence references and incomplete provider output", async () => {
-  const evidence = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
+  const { evidence } = interpretationEvidence(stored, new Date("2026-12-05T00:00:00Z"));
   await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>
     mockResponse("Unusable interpretation.", ["D10-Mars"])), /Unknown reading reference/);
   await assert.rejects(askForInterpretation("test-key", "Question", evidence, [], async () =>

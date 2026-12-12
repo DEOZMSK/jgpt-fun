@@ -46,9 +46,9 @@ export async function POST(request: Request) {
     phase = "input_facts";
     const birth = await readChatBirth(key);
     if (!birth) return reply("profile_required", 409);
-    const facts = await readChatReading(key, birth);
-    if (!facts) return reply("calculation_required", 409);
-    const evidence = interpretationEvidence(facts, new Date());
+    const chartKey = chatReadingFingerprint(birth);
+    const chart = await readChatReading(key, chartKey);
+    if (!chart) return reply("calculation_required", 409);
     phase = "history";
     unlock = await acquireChatThread(key);
     if (!unlock) return reply("in_progress", 409);
@@ -58,12 +58,17 @@ export async function POST(request: Request) {
     if (state === "stale") return reply("history_changed", 409, turns);
     if (state === "invalid") return reply("invalid_input", 400);
 
-    const chartKey = chatReadingFingerprint(birth);
+    phase = "input_facts";
+    const asOf = new Date();
+    const { evidence, periods } = interpretationEvidence(chart.facts, asOf);
     phase = "reserve";
     if (!await reserveReadingAttempt(access)) return reply("preview_limit_reached", 429);
     phase = "interpretation";
     const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
-    const turn = { id: input.id, at: new Date().toISOString(), question: input.question, chartKey, ...answer };
+    const turn: StoredReadingTurn = {
+      id: input.id, at: new Date().toISOString(), question: input.question, chartKey,
+      source: { asOf: asOf.toISOString(), digest: chart.digest, periods }, ...answer,
+    };
     phase = "save";
     await saveReadingTurn(key, turn);
     return reply("answered", 200, [...turns, turn]);

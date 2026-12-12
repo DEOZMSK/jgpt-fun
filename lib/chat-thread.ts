@@ -9,7 +9,12 @@ export type ReadingTurn = {
   answer: string;
   basis: string[];
 };
-export type StoredReadingTurn = ReadingTurn & { chartKey: string };
+export type ReadingSource = {
+  asOf: string;
+  digest: string;
+  periods: readonly { id: "Mahadasha" | "Antardasha"; lord: string; start: string; end: string }[];
+};
+export type StoredReadingTurn = ReadingTurn & { chartKey: string; source?: ReadingSource };
 
 const turnId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const utcTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;

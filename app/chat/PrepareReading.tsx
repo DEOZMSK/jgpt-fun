@@ -5,10 +5,11 @@ import type { ReadingTurn } from "../../lib/chat-thread";
 import { AskReading } from "./AskReading";
 import styles from "./chat.module.css";
 
-export function PrepareReading({ alreadyPrepared, history, preview }: {
+export function PrepareReading({ alreadyPrepared, history, preview, showWorkshopLinks }: {
   alreadyPrepared: boolean;
   history: ReadingTurn[] | null;
   preview: "enabled" | "unavailable" | "closed";
+  showWorkshopLinks: boolean;
 }) {
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +41,6 @@ export function PrepareReading({ alreadyPrepared, history, preview }: {
     {ready && preview === "closed" && <p>Personal readings are currently available by invitation.</p>}
     {history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
     {history && ((ready && preview === "enabled") || history.length > 0) &&
-      <AskReading initialHistory={history} canAsk={ready && preview === "enabled"} />}
+      <AskReading initialHistory={history} canAsk={ready && preview === "enabled"} showWorkshopLinks={showWorkshopLinks} />}
   </>;
 }

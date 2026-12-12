@@ -12,14 +12,14 @@ export function chatReadingFingerprint(birth: ChatBirth) {
   return createHash("sha256").update(JSON.stringify(input)).digest("hex");
 }
 
-function readingPath(accountKey: string, birth: ChatBirth) {
-  if (!/^[a-f0-9]{64}$/.test(accountKey)) throw new Error("Invalid storage key");
-  return `reading-facts/v1/${accountKey}/${chatReadingFingerprint(birth)}.json`;
+function readingPath(accountKey: string, chartKey: string) {
+  if (!/^[a-f0-9]{64}$/.test(accountKey) || !/^[a-f0-9]{64}$/.test(chartKey)) throw new Error("Invalid storage key");
+  return `reading-facts/v1/${accountKey}/${chartKey}.json`;
 }
 
 export async function hasChatReading(accountKey: string, birth: ChatBirth) {
   try {
-    await head(readingPath(accountKey, birth));
+    await head(readingPath(accountKey, chatReadingFingerprint(birth)));
     return true;
   } catch (error) {
     if (error instanceof BlobNotFoundError) return false;
@@ -27,10 +27,11 @@ export async function hasChatReading(accountKey: string, birth: ChatBirth) {
   }
 }
 
-export async function readChatReading(accountKey: string, birth: ChatBirth): Promise<unknown> {
-  const result = await get(readingPath(accountKey, birth), privateRead);
+export async function readChatReading(accountKey: string, chartKey: string) {
+  const result = await get(readingPath(accountKey, chartKey), privateRead);
   if (result?.statusCode !== 200) return null;
-  return JSON.parse(await readBoundedUtf8Stream(result.stream, 128 * 1024));
+  const body = await readBoundedUtf8Stream(result.stream, 128 * 1024);
+  return { facts: JSON.parse(body) as unknown, digest: createHash("sha256").update(body).digest("hex") };
 }
 
 /** A fixed, deployment-independent cap for the closed test. Failed calls also use a slot. */
@@ -55,8 +56,8 @@ export async function reserveReadingAttempt({ firstSlot, lastSlot }: ReadingPrev
 
 export async function saveChatReading(accountKey: string, birth: ChatBirth, facts: ReturnType<typeof calculateChatReadingFacts>) {
   try {
-    await put(readingPath(accountKey, birth), JSON.stringify(facts), {
-      access: "private", contentType: "application/json", allowOverwrite: false,
+    await put(readingPath(accountKey, chatReadingFingerprint(birth)), JSON.stringify(facts), {
+      access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: false,
     });
   } catch (error) {
     if (!await hasChatReading(accountKey, birth)) throw error;

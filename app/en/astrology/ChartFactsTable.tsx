@@ -1,3 +1,5 @@
+"use client";
+
 import { memo } from "react";
 import type { ChartFact } from "../../../lib/astrology/contracts";
 import { SIGNS, type VargaChart } from "../../../lib/astrology/contracts";
