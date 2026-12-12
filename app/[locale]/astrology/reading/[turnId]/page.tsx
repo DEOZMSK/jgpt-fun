@@ -2,10 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartFactsTable } from "../../../../en/astrology/ChartFactsTable";
 import styles from "../../../../en/astrology/workspace.module.css";
+import { SIGNS } from "../../../../../lib/astrology/contracts";
+import { DASHA_LEVELS } from "../../../../../lib/astrology/dasha";
 import { astrologyName, type AstrologyLocale } from "../../../../../lib/astrology/workspace-copy";
 import { readChatTurn } from "../../../../../lib/chat-history-storage";
 import { readingAudit } from "../../../../../lib/chat-reading-audit";
 import { readChatReading } from "../../../../../lib/chat-reading-storage";
+import type { ReadingTransit } from "../../../../../lib/chat-reading-source";
 import { isReadingTurnId, type StoredReadingTurn } from "../../../../../lib/chat-thread";
 import { authProjectId, requireLabOwner } from "../../../../../lib/lab-auth";
 import { accountStorageKey } from "../../../../../lib/lab-storage";
@@ -13,6 +16,7 @@ import { accountStorageKey } from "../../../../../lib/lab-storage";
 export const dynamic = "force-dynamic";
 
 const displayUtc = (iso: string) => iso.replace("T", " ").slice(0, -1);
+const utc = (iso: string) => <time dateTime={iso}>{displayUtc(iso)}</time>;
 
 function PeriodTable({ periods, locale, title }: {
   periods: readonly { id?: string; lord: string; start: string; end: string }[];
@@ -34,6 +38,51 @@ function PeriodTable({ periods, locale, title }: {
   </div>;
 }
 
+function TransitAudit({ transit, locale }: { transit: ReadingTransit; locale: AstrologyLocale }) {
+  const t = (en: string, ru: string) => locale === "ru" ? ru : en;
+  const n = (name: string) => astrologyName(name, locale);
+  const sign = (index: number) => n(SIGNS[index]);
+  const metadata = <p><code>{transit.method}</code> · Swiss Ephemeris {transit.engineVersion}
+    {"nodes" in transit && <> · {transit.nodes === "true" ? t("True nodes", "Истинные узлы") : t("Mean nodes", "Средние узлы")}</>}</p>;
+  if (transit.kind === "moment") return <section>
+    <h2>{t("Transit positions", "Положения транзитов")}</h2>
+    <p>{utc(transit.at)} UTC · Lahiri</p>{metadata}
+    <div className={styles.tableScroll}><table>
+      <thead><tr><th>{t("Planet", "Планета")}</th><th>{t("Sign", "Знак")}</th><th>{t("Degree", "Градус")}</th>
+        <th>{t("Motion", "Движение")}</th><th>{t("House from natal Lagna", "Дом от натальной лагны")}</th>
+        <th>{t("House from natal Moon", "Дом от натальной Луны")}</th></tr></thead>
+      <tbody>{transit.positions.map(p => <tr key={p.planet}><th scope="row">{n(p.planet)}</th>
+        <td>{sign(p.sign)}</td><td title={String(p.degree)}>{p.degree.toFixed(8)}°</td>
+        <td>{p.retrograde ? t("Retrograde", "Ретроградное") : t("Direct", "Прямое")}</td>
+        <td>{p.fromLagna}</td><td>{p.fromMoon}</td></tr>)}</tbody>
+    </table></div>
+  </section>;
+  const range = <p>{utc(transit.start)} – {utc(transit.end)} UTC</p>;
+  if (transit.kind === "year") return <section>
+    <h2>{t("Transit events", "Транзитные события")} · {transit.month ?? transit.year}</h2>
+    {range}{metadata}
+    <p>{transit.planets.map(n).join(", ")} · {transit.events.length} / {transit.matched}</p>
+    <div className={styles.tableScroll}><table>
+      <thead><tr><th>{t("Planet", "Планета")}</th><th>{t("Event", "Событие")}</th><th>UTC</th>
+        <th>{t("Signs", "Знаки")}</th><th>{t("Motion after event", "Движение после события")}</th></tr></thead>
+      <tbody>{transit.events.map((e, i) => <tr key={i}><th scope="row">{n(e.planet)}</th>
+        <td>{e.kind === "ingress" ? t("Ingress", "Переход в знак") : t("Station", "Станция")}</td>
+        <td>{utc(e.at)}</td><td>{sign(e.fromSign)} → {sign(e.toSign)}</td>
+        <td>{e.direction === "direct" ? t("Direct", "Прямое") : t("Retrograde", "Ретроградное")}</td></tr>)}</tbody>
+    </table></div>
+  </section>;
+  return <section>
+    <h2>{t("Sade Sati", "Саде-Сати")}</h2>{range}{metadata}
+    <div className={styles.tableScroll}><table>
+      <thead><tr><th>{t("Saturn house from Moon", "Дом Сатурна от Луны")}</th><th>{t("Sign", "Знак")}</th>
+        <th>{t("Start (UTC)", "Начало (UTC)")}</th><th>{t("End (UTC)", "Конец (UTC)")}</th></tr></thead>
+      <tbody>{transit.intervals.map(i => <tr key={i.start}><th scope="row">{i.phase}</th><td>{sign(i.sign)}</td>
+        <td>{utc(i.start)}{i.clippedStart && <> · {t("range start", "граница диапазона")}</>}</td>
+        <td>{utc(i.end)}{i.clippedEnd && <> · {t("range end", "граница диапазона")}</>}</td></tr>)}</tbody>
+    </table></div>
+  </section>;
+}
+
 export default async function ReadingCalculationPage({ params }: { params: Promise<{ locale: string; turnId: string }> }) {
   const owner = await requireLabOwner();
   const { locale, turnId } = await params;
@@ -45,7 +94,7 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
   try {
     turn = await readChatTurn(key, turnId);
     if (turn) {
-      const chart = await readChatReading(key, turn.chartKey);
+      const chart = await readChatReading(key, turn.chartKey, turn.source && "format" in turn.source ? 2 : 1);
       audit = chart ? readingAudit(turn, chart) : null;
     }
   } catch { unavailable = true; }
@@ -71,7 +120,29 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
         </>}
         {unavailable && <p role="status">{t("The saved calculation is temporarily unavailable.", "Сохранённый расчёт временно недоступен.")}</p>}
         {!unavailable && !audit && <p role="status">{t("The saved calculation for this answer could not be verified.", "Сохранённый расчёт для этого ответа не удалось подтвердить.")}</p>}
-        {audit && <>
+        {audit?.format === 2 && <>
+          <p><code>{audit.version}</code> · Swiss Ephemeris {audit.engineVersion}</p>
+          {audit.notices.length > 0 && <ul>{audit.notices.map(notice => <li key={notice}>{notice}</li>)}</ul>}
+          {audit.charts.map(({ varga, rows }) => <section key={varga} aria-label={varga}>
+            <h2>{varga}</h2><ChartFactsTable facts={rows} locale={locale} natal={varga === "D1"} />
+          </section>)}
+          {audit.dashas.map(dasha => {
+            const title = dasha.system === "vimshottari" ? t("Vimshottari", "Вимшоттари") : t("Yogini", "Йогини");
+            return <section key={dasha.system} aria-label={title}>
+              <h2>{title}</h2>
+              <p><code>{dasha.method}</code> · {utc(dasha.at)} UTC</p>
+              {dasha.periods.length > 0 ? <PeriodTable
+                periods={dasha.periods.map(p => ({ ...p, id: DASHA_LEVELS[p.level] }))}
+                title={t("Active periods supplied to chat", "Действующие периоды, переданные чату")} locale={locale} />
+                : <p>{t("No active period is available for this instant.", "На этот момент действующий период отсутствует в расчёте.")}</p>}
+              <details><summary>{t("Saved major periods", "Сохранённая шкала основных периодов")}</summary>
+                <PeriodTable periods={dasha.timeline} title={title} locale={locale} />
+              </details>
+            </section>;
+          })}
+          {audit.transit && <TransitAudit transit={audit.transit} locale={locale} />}
+        </>}
+        {audit?.format === 1 && <>
           <p><code>{audit.version}</code> · Swiss Ephemeris {audit.engineVersion}</p>
           <section aria-label="D1"><h2>D1 · {t("Rashi", "Раши")}</h2>
             <ChartFactsTable facts={audit.natal} locale={locale} natal />

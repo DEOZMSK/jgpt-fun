@@ -3,7 +3,9 @@ import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { acquireChatThread, readChatHistory, saveReadingTurn } from "../../../../lib/chat-history-storage";
 import { askForInterpretation, interpretationEvidence, ReadingProviderError, readingPreviewKey } from "../../../../lib/chat-interpretation";
-import { chatReadingFingerprint, readChatReading, reserveReadingAttempt } from "../../../../lib/chat-reading-storage";
+import { planReading } from "../../../../lib/chat-reading-plan";
+import { archivedReading, validReadingSource } from "../../../../lib/chat-reading-source";
+import { chatReadingFingerprint, hasChatReading, readChatReading, reserveReadingAttempt, saveChatReading } from "../../../../lib/chat-reading-storage";
 import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, type StoredReadingTurn } from "../../../../lib/chat-thread";
 import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
 import { acquireCalculation, allowedLabRequest } from "../../../../lib/lab-request";
@@ -47,8 +49,6 @@ export async function POST(request: Request) {
     const birth = await readChatBirth(key);
     if (!birth) return reply("profile_required", 409);
     const chartKey = chatReadingFingerprint(birth);
-    const chart = await readChatReading(key, chartKey);
-    if (!chart) return reply("calculation_required", 409);
     phase = "history";
     unlock = await acquireChatThread(key);
     if (!unlock) return reply("in_progress", 409);
@@ -60,14 +60,26 @@ export async function POST(request: Request) {
 
     phase = "input_facts";
     const asOf = new Date();
-    const { evidence, periods } = interpretationEvidence(chart.facts, asOf);
+    const { calculateChatReadingFacts, calculateReadingSource } = await import("../../../../lib/chat-reading-calculation");
+    let chart = await readChatReading(key, chartKey, 2);
+    if (!chart && await hasChatReading(key, birth)) {
+      await saveChatReading(key, birth, calculateChatReadingFacts(birth));
+      chart = await readChatReading(key, chartKey, 2);
+    }
+    if (!chart) return reply("calculation_required", 409);
+    const last = turns.filter(turn => turn.chartKey === chartKey).at(-1)?.source;
+    const plan = planReading(input.question, asOf, birth.timezone, validReadingSource(last) ? last : undefined);
+    const source = calculateReadingSource(chart, plan, birth, asOf);
+    const archive = validReadingSource(source) && archivedReading(chart.facts, source);
+    if (!archive) throw new Error("Selected facts could not be verified");
+    const evidence = interpretationEvidence(archive);
     phase = "reserve";
     if (!await reserveReadingAttempt(access)) return reply("preview_limit_reached", 429);
     phase = "interpretation";
     const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
     const turn: StoredReadingTurn = {
       id: input.id, at: new Date().toISOString(), question: input.question, chartKey,
-      source: { asOf: asOf.toISOString(), digest: chart.digest, periods }, ...answer,
+      source, ...answer,
     };
     phase = "save";
     await saveReadingTurn(key, turn);

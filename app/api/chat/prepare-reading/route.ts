@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const key = accountStorageKey(authProjectId(), user.id);
     const birth = await readChatBirth(key);
     if (!birth) return reply("profile_required", 409);
-    if (!await hasChatReading(key, birth)) {
+    if (!await hasChatReading(key, birth, 2)) {
       const { calculateChatReadingFacts } = await import("../../../../lib/chat-reading-calculation");
       await saveChatReading(key, birth, calculateChatReadingFacts(birth));
     }

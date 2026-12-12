@@ -94,7 +94,7 @@ test("the chart engine uses the chosen point and the saved UTC instant", async (
   const exactFacts = calculateChatReadingFacts(exact);
   const cityFacts = calculateChatReadingFacts(approximate);
   assert.notEqual(exactFacts.natal.find((fact) => fact.name === "Lagna")?.longitude, cityFacts.natal.find((fact) => fact.name === "Lagna")?.longitude);
-  assert.deepEqual(exactFacts.vimshottari, cityFacts.vimshottari);
+  assert.deepEqual(exactFacts.dashas, cityFacts.dashas);
 
   const manual = canonicalChatBirth(parseChatBirth({ ...mapInput, time: "09:30", offsetSource: "manual", utcOffsetMinutes: -300 }), city);
   assert.equal(manual.utc, exact.utc);

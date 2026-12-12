@@ -70,9 +70,10 @@ Uncertain details leave the profile unsaved.
 CRM links to each contact's profile for the owner. Birth
 profiles use the private `birth-profiles/v1/` prefix and the same hashed account
 key as contacts. The signed-in account can prepare its calculation using its
-saved profile. Only readiness is returned to the browser. Natal, D9 and
-Vimshottari facts are stored privately under `reading-facts/v1/`, partitioned by
-account key and calculation input/version.
+saved profile. Only readiness is returned to the browser. The private
+`reading-facts/v2/` archive stores the natal chart, all 20 vargas and both dasha
+systems by account key and calculation input/version. Earlier answers keep their
+`v1` archive. An existing prepared chart gains the new snapshot on the next question.
 
 ### Closed reading pilot
 
@@ -85,21 +86,26 @@ in that contact's owner CRM detail path. Scope it to the intended environment.
 The invitation grants readings only. The tester's own chat history
 is still readable by that account if the invitation is removed.
 
-The server sends the question, up to three recent exchanges
-for that account and chart, selected D1 and D9 facts, and the active Vimshottari
-periods to GPT-5.4 mini. Prior replies are context, and current chart facts
-remain the source of calculation evidence. The birth profile, CRM
-fields and account ID are absent from the model request. The model has no
-tools, and references shown in the UI are resolved against the supplied facts.
+The server sends the question, up to three recent exchanges for that account
+and chart, and only selected workshop facts to GPT-5.4 mini. The question can
+select up to four divisional charts alongside D1, Vimshottari and/or Yogini
+through Sukshmadasha, transit positions, annual ingress/station events, or Sade
+Sati intervals. English and Russian chart names, common topics, and explicit
+dates help choose the calculations. A date without a time uses noon in the
+specified or birth time zone. Annual results supply at most 32 matching
+events with a coverage notice. Prior replies provide conversational context.
+The birth profile, CRM fields and account ID are absent from the model request.
+The model has no tools, and references shown in the UI resolve against the supplied facts.
 Completed exchanges and their calculation references are written to private
 Blob with a 365-day TTL and restored after sign-in on another device. History
 starts with this release. The app does not take payments.
 
 The owner can open **Открыть расчёт в мастерской** under an answer in their
-own chat. The read-only view opens the private D1, D9 and Vimshottari calculation
-linked to that turn. New turns preserve the input digest, exact period selection
-time and period boundaries. Earlier turns show their saved timeline and original
-citations. The exact active period selection time is unavailable for those turns.
+own chat. The read-only view opens the private chart snapshot and the selected
+vargas, dasha periods and transit results linked to that turn. It displays UTC
+instants, calculation methods and any coverage notices from the answer. The
+earliest turns show their original charts and timeline and identify a missing
+period selection instant where it was never stored.
 
 Questions are limited to 500 characters. Each OpenAI request has a 650-token
 output cap. A conditional per-account Blob lease serializes submissions. A

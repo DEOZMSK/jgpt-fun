@@ -38,7 +38,7 @@ export default async function ChatPage() {
       birth = savedBirth ? birthSummary(savedBirth) : null;
       if (savedBirth) {
         [readingPrepared, history] = await Promise.all([
-          hasChatReading(key, savedBirth).catch(() => false),
+          hasChatReading(key, savedBirth, 2).then(ready => ready || hasChatReading(key, savedBirth)).catch(() => false),
           readChatHistory(key).then(visibleReadingTurns).catch(() => null),
         ]);
       }
