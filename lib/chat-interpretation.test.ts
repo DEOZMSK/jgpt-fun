@@ -93,6 +93,7 @@ test("selects a dated geocentric transit and preserves both natal house referenc
   assert.deepEqual(followUp.charts, ["D1", "D10"]);
   assert.equal(followUp.mode, "moment");
   assert.equal(followUp.date?.at.toFormat("yyyy-MM-dd HH:mm"), "2027-03-20 12:00");
+  assert.equal(planReading("Где сейчас Сатурн?", now, birth.timezone).mode, "moment");
   assert.equal(planReading("Transit on 2027-11-07 01:30", now, "America/New_York").date, null);
   assert.equal(planReading("Transit on 2027-02-30", now, birth.timezone).date, null);
 });

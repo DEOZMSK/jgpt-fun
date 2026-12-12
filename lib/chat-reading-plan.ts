@@ -94,15 +94,17 @@ export function planReading(question: string, now: Date, timezone: string, previ
   const ingress = /ingress|enter.{0,30}(?:sign|aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|sagittarius|capricorn|aquarius|pisces)|переход.{0,24}знак|войд[её]т.{0,20}(?:в|знак)/u.test(q);
   const planets = EVENT_PLANETS.filter((p, i) => new RegExp(`\\b${p.toLowerCase()}\\b`, "u").test(q) || russianPlanets[i].test(q));
   const allPlanets = /all (?:the )?planets|все планеты|всех планет/u.test(q);
+  const relativeMoment = /\b(?:now|today|currently|tomorrow|yesterday)\b|сейчас|сегодня|завтра|вчера/u.test(q);
   const transits = /\btransits?\b|транзит/u.test(q) || (!sade && (station || ingress ||
-    (planets.length > 0 && (date?.day || date?.wholeYear || date?.month) && /\b(?:where|position|which sign|moving)\b|где|положени|в каком знаке/u.test(q))));
+    (planets.length > 0 && (relativeMoment || date?.day || date?.wholeYear || date?.month) &&
+      /\b(?:where|position|which sign|moving)\b|где|положени|в каком знаке/u.test(q))));
   if (sade && (ingress || station || (transits && planets.some(planet => planet !== "Saturn")))) {
     notices.push("This calculation covers Sade Sati. Ask a separate question for other transit positions or events.");
   }
   const inherited = followUp && !explicit.length && !dasha && !vim && !yogini ? previous?.transit?.kind : undefined;
   const eventKind: "station" | "ingress" | "all" = station && !ingress ? "station" : ingress && !station ? "ingress" :
     (inherited === "year" && previous?.transit?.kind === "year" ? previous.transit.eventKind : "all");
-  const currentMotion = /\b(?:now|today|currently)\b|сейчас|сегодня/u.test(q) && !timing;
+  const currentMotion = relativeMoment && !timing;
   const mode = sade ? "sade-sati" : transits ? (date?.wholeYear || date?.month || ((station || ingress) && !date?.day && !currentMotion) ? "year" : "moment") :
     inherited === "year" && date?.day ? "moment" : inherited;
   if (date?.dateOnly && (systems.length || mode === "moment")) {
