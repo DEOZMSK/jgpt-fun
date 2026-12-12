@@ -8,6 +8,19 @@ function historyRoot(accountKey: string) {
   return `chat-history/v1/${accountKey}/`;
 }
 
+export async function readChatTurn(accountKey: string, id: string, now = Date.now()): Promise<StoredReadingTurn | null> {
+  if (!isReadingTurnId(id)) return null;
+  const blob = await get(`${historyRoot(accountKey)}turns/${id}.json`, privateRead);
+  if (blob === null) return null;
+  if (blob.statusCode !== 200) throw new Error("Unexpected history response");
+  const value: unknown = JSON.parse(await readBoundedUtf8Stream(blob.stream, 32 * 1024));
+  if (!isReadingTurn(value) || value.id !== id || !("chartKey" in value) ||
+      typeof value.chartKey !== "string" || !/^[a-f0-9]{64}$/.test(value.chartKey)) {
+    throw new Error("Invalid history entry");
+  }
+  return withinHistoryWindow(value.at, now) ? value as StoredReadingTurn : null;
+}
+
 export async function readChatHistory(accountKey: string): Promise<StoredReadingTurn[]> {
   const prefix = `${historyRoot(accountKey)}turns/`;
   const now = Date.now();
@@ -18,15 +31,7 @@ export async function readChatHistory(accountKey: string): Promise<StoredReading
   const turns = await Promise.all(entries.blobs.map(async ({ pathname }) => {
     const id = pathname.slice(prefix.length, -5);
     if (pathname !== `${prefix}${id}.json` || !isReadingTurnId(id)) throw new Error("Unexpected history entry");
-    const blob = await get(pathname, privateRead);
-    if (blob === null) return null; // It may expire between listing and reading.
-    if (blob.statusCode !== 200) throw new Error("Unexpected history response");
-    const value: unknown = JSON.parse(await readBoundedUtf8Stream(blob.stream, 32 * 1024));
-    if (!isReadingTurn(value) || value.id !== id || !("chartKey" in value) ||
-        typeof value.chartKey !== "string" || !/^[a-f0-9]{64}$/.test(value.chartKey)) {
-      throw new Error("Invalid history entry");
-    }
-    return withinHistoryWindow(value.at, now) ? value as StoredReadingTurn : null;
+    return readChatTurn(accountKey, id, now);
   }));
   return turns.filter((turn) => turn !== null).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
 }

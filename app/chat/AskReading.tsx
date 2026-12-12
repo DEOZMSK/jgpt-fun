@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { isReadingTurn, READING_QUESTION_LIMIT, type ReadingTurn } from "../../lib/chat-thread";
 import styles from "./chat.module.css";
 
@@ -16,7 +17,9 @@ const messages: Record<string, string> = {
 };
 const unavailable = "A reading could not be generated. Your question is still here.";
 
-export function AskReading({ initialHistory, canAsk }: { initialHistory: ReadingTurn[]; canAsk: boolean }) {
+export function AskReading({ initialHistory, canAsk, showWorkshopLinks }: {
+  initialHistory: ReadingTurn[]; canAsk: boolean; showWorkshopLinks: boolean;
+}) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,7 +62,7 @@ export function AskReading({ initialHistory, canAsk }: { initialHistory: Reading
 
   return <div className={styles.reading}>
     {history.length > 0 && <div className={styles.history} role="log" aria-label="Chat history">
-      {history.map((turn) => <article aria-label="Personal reading" key={turn.id}>
+      {history.map((turn) => <article aria-label="Personal reading" id={turn.id} key={turn.id}>
         <time dateTime={turn.at}>{turn.at.slice(0, 10)}</time>
         <h3>{turn.question}</h3>
         <p className={styles.answer}>{turn.answer}</p>
@@ -67,6 +70,9 @@ export function AskReading({ initialHistory, canAsk }: { initialHistory: Reading
           <summary>Calculation basis</summary>
           <ul>{turn.basis.map((fact) => <li key={fact}>{fact}</li>)}</ul>
         </details>}
+        {showWorkshopLinks && <p><Link prefetch={false} lang="ru" href={`/ru/astrology/reading/${turn.id}`}>
+          Открыть расчёт в мастерской
+        </Link></p>}
       </article>)}
     </div>}
     {canAsk && <form onSubmit={ask} aria-busy={busy}>

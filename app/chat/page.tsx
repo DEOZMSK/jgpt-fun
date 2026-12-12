@@ -66,7 +66,7 @@ export default async function ChatPage() {
         <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
         {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-        <PrepareReading alreadyPrepared={readingPrepared} history={history} preview={preview} />
+        <PrepareReading alreadyPrepared={readingPrepared} history={history} preview={preview} showWorkshopLinks={user.owner} />
       </div>}
     </section>
     <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>

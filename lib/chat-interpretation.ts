@@ -1,12 +1,12 @@
-import { ASTROLOGY_VERSION, NAKSHATRAS, SIGNS, type DashaPeriod } from "./astrology/contracts";
-import { DASHA_LEVELS, DASHA_RULES, dashaChildren, periodAt } from "./astrology/dasha";
+import { ASTROLOGY_VERSION, NAKSHATRAS, SIGNS } from "./astrology/contracts";
+import { DASHA_RULES, dashaChildren, periodAt } from "./astrology/dasha";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
-import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
+import { isStoredVimshottariPeriod } from "./chat-reading-audit";
+import { isRecord, READING_ANSWER_LIMIT, type ReadingSource, type ReadingTurn } from "./chat-thread";
 import { readingDeploymentAllowed } from "./reading-preview-access";
 
 const model = "gpt-5.4-mini-2026-03-17";
 const chartNames = ["Lagna", ...DASHA_RULES.vimshottari.lords];
-const isoUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const instructions = [
   "You are a Jyotish assistant. Answer the user's question using their supplied chart facts and general knowledge of traditional Jyotish.",
@@ -40,34 +40,27 @@ function chartEvidence(value: unknown, chart: "D1" | "D9"): ChartEvidence[] {
   });
 }
 
-function isMahadasha(value: unknown): value is DashaPeriod {
-  return isRecord(value) && value.level === 0 && value.system === "vimshottari" &&
-    DASHA_RULES.vimshottari.lords.some((lord) => lord === value.lord) &&
-    typeof value.start === "string" && isoUtc.test(value.start) &&
-    typeof value.end === "string" && isoUtc.test(value.end) && Date.parse(value.start) < Date.parse(value.end);
-}
-
 export function interpretationEvidence(value: unknown, asOf: Date) {
   if (!isRecord(value) || value.version !== ASTROLOGY_VERSION || !isRecord(value.vimshottari)) {
     throw new Error("Invalid reading facts");
   }
   const periods: unknown = value.vimshottari.periods;
-  if (!Array.isArray(periods) || !periods.length || periods.length > 25 || !periods.every(isMahadasha)) {
+  if (!Array.isArray(periods) || !periods.length || periods.length > 25 || !periods.every(isStoredVimshottariPeriod)) {
     throw new Error("Invalid Vimshottari periods");
   }
   const instant = asOf.toISOString();
   const major = periodAt(periods, instant);
   const minor = major && periodAt(dashaChildren(major), instant);
-  const currentVimshottari: PeriodEvidence[] = [];
-  for (const period of [major, minor]) {
-    if (period) currentVimshottari.push({
-      id: DASHA_LEVELS[period.level], lord: period.lord,
-      startsOnUtc: period.start.slice(0, 10), endsOnUtc: period.end.slice(0, 10),
-    });
-  }
+  const activePeriods: ReadingSource["periods"] = [major, minor].flatMap((period, index) => period ? [{
+    id: index === 0 ? "Mahadasha" : "Antardasha", lord: period.lord, start: period.start, end: period.end,
+  }] : []);
+  const currentVimshottari: PeriodEvidence[] = activePeriods.map(({ id, lord, start, end }) => ({
+    id, lord, startsOnUtc: start.slice(0, 10), endsOnUtc: end.slice(0, 10),
+  }));
   return {
-    asOfUtc: instant.slice(0, 10), D1: chartEvidence(value.natal, "D1"),
-    D9: chartEvidence(value.navamsha, "D9"), currentVimshottari,
+    evidence: { asOfUtc: instant.slice(0, 10), D1: chartEvidence(value.natal, "D1"),
+      D9: chartEvidence(value.navamsha, "D9"), currentVimshottari },
+    periods: activePeriods,
   };
 }
 
@@ -92,7 +85,7 @@ async function providerError(response: Response) {
 }
 
 export async function askForInterpretation(
-  key: string, question: string, evidence: ReturnType<typeof interpretationEvidence>,
+  key: string, question: string, evidence: ReturnType<typeof interpretationEvidence>["evidence"],
   previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
 ) {
   const labels = new Map<string, string>();
