@@ -107,7 +107,7 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
       <nav className={styles.breadcrumbs} aria-label={t("Navigation", "Навигация")}>
         <Link href={`/${locale}/astrology/home`}>{t("Workshop", "Мастерская")}</Link>
         <span aria-hidden="true">›</span>
-        <Link href={`/chat#${turnId}`}>{t("Back to the answer", "К ответу в чате")}</Link>
+        <Link href={`/chat?turn=${turnId}#${turnId}`}>{t("Back to the answer", "К ответу в чате")}</Link>
       </nav>
       <div className={styles.referenceContent}>
         <h1>{t("Calculation used in the answer", "Расчёт, использованный в ответе")}</h1>

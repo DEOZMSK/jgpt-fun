@@ -5,28 +5,29 @@ import { after } from "next/server";
 import { formatHistoricalOffset } from "../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
-import { readChatHistory } from "../../lib/chat-history-storage";
-import { readingPreviewKey } from "../../lib/chat-interpretation";
+import { readChatHistory, readChatTurn } from "../../lib/chat-history-storage";
+import { readingProviderKey } from "../../lib/chat-interpretation";
 import { hasChatReading } from "../../lib/chat-reading-storage";
-import { visibleReadingTurns, type ReadingTurn } from "../../lib/chat-thread";
+import { isReadingTurnId, visibleReadingTurns, type ReadingTurn } from "../../lib/chat-thread";
 import { syncVerifiedContact } from "../../lib/crm-contacts";
 import { authProjectId, requireLabUser } from "../../lib/lab-auth";
 import { accountStorageKey, privateStorageConfigured } from "../../lib/lab-storage";
-import { readingPreviewAccess } from "../../lib/reading-preview-access";
+import { readingAccessForAccount } from "../../lib/reading-access";
 import { BirthProfileForm } from "./BirthProfileForm";
 import { PrepareReading } from "./PrepareReading";
 import { SignOut } from "./SignOut";
 import styles from "./chat.module.css";
 
-export default async function ChatPage() {
+export default async function ChatPage({ searchParams }: { searchParams: Promise<{ turn?: string | string[] }> }) {
   const user = await requireLabUser();
   const projectId = authProjectId();
   const key = accountStorageKey(projectId, user.id);
-  const readingAccess = readingPreviewAccess(user.owner, key);
-  const preview = readingAccess ? (readingPreviewKey() ? "enabled" : "unavailable") : "closed";
+  const readingAccess = readingAccessForAccount(user.owner, key);
+  const readingState = readingAccess ? (readingProviderKey() ? "enabled" : "unavailable") : "closed";
   let birth: BirthSummary | null = null;
   let readingPrepared = false;
   let history: ReadingTurn[] | null = [];
+  let olderThan: string | null = null;
   let profileAvailable = privateStorageConfigured();
   if (profileAvailable) {
     const refreshToken = (await cookies()).get(descope.RefreshTokenCookieName)?.value;
@@ -37,10 +38,20 @@ export default async function ChatPage() {
       const savedBirth = await readChatBirth(key);
       birth = savedBirth ? birthSummary(savedBirth) : null;
       if (savedBirth) {
-        [readingPrepared, history] = await Promise.all([
+        const [prepared, page] = await Promise.all([
           hasChatReading(key, savedBirth, 2).then(ready => ready || hasChatReading(key, savedBirth)).catch(() => false),
-          readChatHistory(key).then(visibleReadingTurns).catch(() => null),
+          readChatHistory(key).catch(() => null),
         ]);
+        readingPrepared = prepared;
+        if (page) {
+          const { turn } = await searchParams;
+          const earlier = isReadingTurnId(turn) && !page.turns.some(entry => entry.id === turn)
+            ? await readChatTurn(key, turn).catch(() => null) : null;
+          history = visibleReadingTurns(earlier ? [earlier, ...page.turns] : page.turns);
+        } else {
+          history = null;
+        }
+        olderThan = page?.olderThan ?? null;
       }
     } catch { profileAvailable = false; }
   }
@@ -66,7 +77,8 @@ export default async function ChatPage() {
         <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
         {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-        <PrepareReading alreadyPrepared={readingPrepared} history={history} preview={preview} showWorkshopLinks={user.owner} />
+        <PrepareReading alreadyPrepared={readingPrepared} history={history} olderThan={olderThan} readingState={readingState} showWorkshopLinks={user.owner}
+          ownerAllowance={readingAccess?.kind === "owner-monthly" ? { limit: readingAccess.lastSlot, renewsOn: readingAccess.renewsOn } : undefined} />
       </div>}
     </section>
     <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>

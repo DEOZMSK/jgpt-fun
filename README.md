@@ -75,19 +75,21 @@ saved profile. Only readiness is returned to the browser. The private
 systems by account key and calculation input/version. Earlier answers keep their
 `v1` archive. An existing prepared chart gains the new snapshot on the next question.
 
-### Closed reading pilot
+### Owner readings and the invited account
 
 Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel as a server
-secret. Use `JGPT_FUN_ENABLE_PRODUCTION_READINGS=true` to run the same bounded
-pilot on Production. The feature requires a prepared chart under the
-verified owner account or the one invited test account. Set
+secret. Use `JGPT_FUN_ENABLE_PRODUCTION_READINGS=true` on Production.
+`JGPT_FUN_OWNER_MONTHLY_READING_LIMIT` accepts 1–60 in Production and
+gives the verified owner a new allowance on the first day of each month in UTC.
+The feature requires a prepared chart under the verified owner account or the
+one invited test account. Set
 `JGPT_FUN_PILOT_ACCOUNT_KEY` to the dedicated tester's account key, available
 in that contact's owner CRM detail path. Scope it to the intended environment.
 The invitation grants readings only. The tester's own chat history
 is still readable by that account if the invitation is removed.
 
-The server sends the question, up to three recent exchanges for that account
-and chart, and only selected workshop facts to GPT-5.4 mini. The question can
+The server sends the question, up to three exchanges for the same chart from
+the current history page, and only selected workshop facts to GPT-5.4 mini. The question can
 select up to four divisional charts alongside D1, Vimshottari and/or Yogini
 through Sukshmadasha, transit positions, annual ingress/station events, or Sade
 Sati intervals. English and Russian chart names, common topics, and explicit
@@ -97,8 +99,8 @@ events with a coverage notice. Prior replies provide conversational context.
 The birth profile, CRM fields and account ID are absent from the model request.
 The model has no tools, and references shown in the UI resolve against the supplied facts.
 Completed exchanges and their calculation references are written to private
-Blob with a 365-day TTL and restored after sign-in on another device. History
-starts with this release. The app does not take payments.
+Blob with a 365-day TTL and restored after sign-in on another device. The chat
+loads the latest 20 exchanges and can load earlier results in pages.
 
 The owner can open **Открыть расчёт в мастерской** under an answer in their
 own chat. The read-only view opens the private chart snapshot and the selected
@@ -111,11 +113,11 @@ Questions are limited to 500 characters. Each OpenAI request has a 650-token
 output cap. A conditional per-account Blob lease serializes submissions. A
 retry with the same turn ID returns the already saved exchange instead of
 using another model request. A stale device receives the updated history
-before it can submit a follow-up. The private Blob store reserves at most eight attempts in
-`reading-preview/v1/attempts/` across deployments pointing to that store.
-When a pilot is configured, the first six are available to the owner and the
-last two are available to the invited account. Slots already used by this
-store remain spent. Ambiguous and failed provider calls consume a slot.
+before it can submit a follow-up. Monthly reserves use private
+`reading-owner/v1/` markers scoped to the verified account and UTC month.
+They persist across deployments and expire after 40 days. Ambiguous and failed
+provider calls consume a reservation. The invited account and owner fallback
+keep their existing pilot markers in `reading-preview/v1/attempts/`.
 
 ## Calculations and delivery
 

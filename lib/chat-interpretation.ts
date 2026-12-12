@@ -3,7 +3,7 @@ import { DASHA_LEVELS } from "./astrology/dasha";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { archivedReading } from "./chat-reading-source";
 import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
-import { readingDeploymentAllowed } from "./reading-preview-access";
+import { readingDeploymentAllowed } from "./reading-access";
 
 const model = "gpt-5.4-mini-2026-03-17";
 
@@ -60,7 +60,7 @@ export function interpretationEvidence(archive: NonNullable<ReturnType<typeof ar
   return { evidence: { charts, dashas, transits, notices: archive.notices }, labels };
 }
 
-export function readingPreviewKey() {
+export function readingProviderKey() {
   if (!readingDeploymentAllowed()) return "";
   return process.env.JGPT_FUN_OPENAI_API_KEY?.trim() || "";
 }

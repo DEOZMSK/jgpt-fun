@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { BlobNotFoundError, get, head, put } from "@vercel/blob";
+import { BlobNotFoundError, get, head, list, put } from "@vercel/blob";
 import { ASTROLOGY_VERSION } from "./astrology/contracts";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { ChatBirth } from "./chat-birth";
 import type { calculateChatReadingFacts } from "./chat-reading-calculation";
 import { privateRead } from "./lab-storage";
-import type { ReadingPreviewAccess } from "./reading-preview-access";
+import type { ReadingAccess } from "./reading-access";
 
 export function chatReadingFingerprint(birth: ChatBirth) {
   const input = [ASTROLOGY_VERSION, birth.utc, birth.latitude, birth.longitude, birth.nodes];
@@ -34,13 +34,20 @@ export async function readChatReading(accountKey: string, chartKey: string, form
   return { facts: JSON.parse(body) as unknown, digest: createHash("sha256").update(body).digest("hex") };
 }
 
-/** A fixed, deployment-independent cap for the closed test. Failed calls also use a slot. */
-export async function reserveReadingAttempt({ firstSlot, lastSlot }: ReadingPreviewAccess) {
-  for (let slot = firstSlot; slot <= lastSlot; slot++) {
-    const path = `reading-preview/v1/attempts/${slot}`;
+/** Atomic, shared across deployments. A failed provider call still uses its reservation. */
+export async function reserveReadingAttempt(access: ReadingAccess) {
+  const monthly = access.kind === "owner-monthly";
+  const prefix = monthly ? `reading-owner/v1/${access.accountKey}/${access.month}/` : "reading-preview/v1/attempts/";
+  const reservations = await list({ prefix, limit: 100 });
+  if (reservations.hasMore) throw new Error("Unexpected reading reservation count");
+  const taken = new Set(reservations.blobs.map(blob => blob.pathname));
+  for (let slot = access.firstSlot; slot <= access.lastSlot; slot++) {
+    const path = `${prefix}${slot}`;
+    if (taken.has(path)) continue;
     try {
       await put(path, "reserved", {
         access: "private", addRandomSuffix: false, allowOverwrite: false,
+        ...(monthly ? { ttlDays: 40 } : {}),
       });
       return true;
     } catch (error) {

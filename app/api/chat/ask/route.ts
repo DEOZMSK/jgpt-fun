@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/bounded-request-body";
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
-import { acquireChatThread, readChatHistory, saveReadingTurn } from "../../../../lib/chat-history-storage";
-import { askForInterpretation, interpretationEvidence, ReadingProviderError, readingPreviewKey } from "../../../../lib/chat-interpretation";
+import { acquireChatThread, readChatHistory, readChatTurn, saveReadingTurn } from "../../../../lib/chat-history-storage";
+import { askForInterpretation, interpretationEvidence, ReadingProviderError, readingProviderKey } from "../../../../lib/chat-interpretation";
 import { planReading } from "../../../../lib/chat-reading-plan";
 import { archivedReading, validReadingSource } from "../../../../lib/chat-reading-source";
 import { chatReadingFingerprint, hasChatReading, readChatReading, reserveReadingAttempt, saveChatReading } from "../../../../lib/chat-reading-storage";
@@ -10,13 +10,13 @@ import { parseReadingRequest, readingContext, readingRequestState, visibleReadin
 import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
 import { acquireCalculation, allowedLabRequest } from "../../../../lib/lab-request";
 import { accountStorageKey, privateStorageConfigured } from "../../../../lib/lab-storage";
-import { readingPreviewAccess } from "../../../../lib/reading-preview-access";
+import { readingAccessForAccount } from "../../../../lib/reading-access";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
 
-function reply(code: string, status: number, turns?: readonly StoredReadingTurn[]) {
-  return NextResponse.json({ code, history: turns && visibleReadingTurns(turns) }, {
+function reply(code: string, status: number, turns?: readonly StoredReadingTurn[], olderThan?: string | null) {
+  return NextResponse.json({ code, history: turns && visibleReadingTurns(turns), olderThan }, {
     status, headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
   });
 }
@@ -26,9 +26,9 @@ export async function POST(request: Request) {
   const user = await currentLabUser();
   if (!user) return reply("sign_in_required", 401);
   const key = accountStorageKey(authProjectId(), user.id);
-  const access = readingPreviewAccess(user.owner, key);
+  const access = readingAccessForAccount(user.owner, key);
   if (!access) return reply("preview_only", 403);
-  const providerKey = readingPreviewKey();
+  const providerKey = readingProviderKey();
   if (!providerKey || !privateStorageConfigured()) return reply("reading_unavailable", 503);
   if (request.headers.get("content-type")?.split(";", 1)[0].trim() !== "application/json" ||
       new URL(request.url).searchParams.size) return reply("invalid_input", 400);
@@ -52,10 +52,16 @@ export async function POST(request: Request) {
     phase = "history";
     unlock = await acquireChatThread(key);
     if (!unlock) return reply("in_progress", 409);
-    const turns = await readChatHistory(key);
+    const { turns, olderThan } = await readChatHistory(key);
+    // A retry can refer to an answer that has already moved off the latest page.
+    if (olderThan && !turns.some(turn => turn.id === input.id)) {
+      const earlier = await readChatTurn(key, input.id);
+      if (earlier) return earlier.question === input.question
+        ? reply("answered", 200, [earlier, ...turns], olderThan) : reply("invalid_input", 400);
+    }
     const state = readingRequestState(turns, input);
     if (state === "replay") return reply("answered", 200, turns);
-    if (state === "stale") return reply("history_changed", 409, turns);
+    if (state === "stale") return reply("history_changed", 409, turns, olderThan);
     if (state === "invalid") return reply("invalid_input", 400);
 
     phase = "input_facts";
@@ -74,7 +80,9 @@ export async function POST(request: Request) {
     if (!archive) throw new Error("Selected facts could not be verified");
     const evidence = interpretationEvidence(archive);
     phase = "reserve";
-    if (!await reserveReadingAttempt(access)) return reply("preview_limit_reached", 429);
+    if (!await reserveReadingAttempt(access)) {
+      return reply(access.kind === "owner-monthly" ? "owner_limit_reached" : "preview_limit_reached", 429);
+    }
     phase = "interpretation";
     const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
     const turn: StoredReadingTurn = {
