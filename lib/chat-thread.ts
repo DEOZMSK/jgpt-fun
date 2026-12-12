@@ -29,6 +29,12 @@ export function isReadingTurnId(value: unknown): value is string {
   return typeof value === "string" && turnId.test(value);
 }
 
+export function isHistoryCursor(value: unknown): value is string {
+  if (typeof value !== "string" || value.length !== 61 || value[24] !== "/") return false;
+  const at = value.slice(0, 24);
+  return utcTimestamp.test(at) && Number.isFinite(Date.parse(at)) && isReadingTurnId(value.slice(25));
+}
+
 export function parseReadingRequest(value: unknown) {
   if (!isRecord(value) || Object.keys(value).length !== 3 ||
       !isReadingTurnId(value.id) ||

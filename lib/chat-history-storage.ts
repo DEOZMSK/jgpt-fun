@@ -1,6 +1,6 @@
 import { BlobPreconditionFailedError, del, get, head, list, put } from "@vercel/blob";
 import { readBoundedUtf8Stream } from "./bounded-request-body";
-import { HISTORY_DAYS, isReadingTurn, isReadingTurnId, withinHistoryWindow, type StoredReadingTurn } from "./chat-thread";
+import { HISTORY_DAYS, isHistoryCursor, isReadingTurn, isReadingTurnId, withinHistoryWindow, type StoredReadingTurn } from "./chat-thread";
 import { privateRead } from "./lab-storage";
 
 function historyRoot(accountKey: string) {
@@ -21,19 +21,29 @@ export async function readChatTurn(accountKey: string, id: string, now = Date.no
   return withinHistoryWindow(value.at, now) ? value as StoredReadingTurn : null;
 }
 
-export async function readChatHistory(accountKey: string): Promise<StoredReadingTurn[]> {
-  const prefix = `${historyRoot(accountKey)}turns/`;
-  const now = Date.now();
-  const entries = await list({ prefix, limit: 100 });
-  // One closed-preview account can only generate eight turns. Fail visibly if
-  // a future caller exceeds this page until the reader has pagination.
-  if (entries.hasMore) throw new Error("History page limit exceeded");
-  const turns = await Promise.all(entries.blobs.map(async ({ pathname }) => {
+export function selectHistoryPage(blobs: ReadonlyArray<{ pathname: string; uploadedAt: Date }>, prefix: string, now: number, before?: string) {
+  if (before !== undefined && !isHistoryCursor(before)) throw new Error("Invalid history cursor");
+  const entries = blobs.map(({ pathname, uploadedAt }) => {
     const id = pathname.slice(prefix.length, -5);
     if (pathname !== `${prefix}${id}.json` || !isReadingTurnId(id)) throw new Error("Unexpected history entry");
-    return readChatTurn(accountKey, id, now);
-  }));
-  return turns.filter((turn) => turn !== null).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    const at = uploadedAt.toISOString();
+    return { id, at, cursor: `${at}/${id}` };
+  }).filter(entry => withinHistoryWindow(entry.at, now) && (before === undefined || entry.cursor < before))
+    .sort((a, b) => b.cursor.localeCompare(a.cursor));
+  const page = entries.slice(0, 20);
+  return { ids: page.map(entry => entry.id).reverse(), olderThan: entries.length > page.length ? page.at(-1)!.cursor : null };
+}
+
+export async function readChatHistory(accountKey: string, before?: string) {
+  const prefix = `${historyRoot(accountKey)}turns/`;
+  const now = Date.now();
+  // A rolling year spans at most 13 calendar months. The maximum configured
+  // owner allowance is 60/month, in addition to any original pilot turns.
+  const entries = await list({ prefix, limit: 1000 });
+  if (entries.hasMore) throw new Error("History page limit exceeded");
+  const { ids, olderThan } = selectHistoryPage(entries.blobs, prefix, now, before);
+  const turns = await Promise.all(ids.map(id => readChatTurn(accountKey, id, now)));
+  return { turns: turns.filter(turn => turn !== null), olderThan };
 }
 
 export async function saveReadingTurn(accountKey: string, turn: StoredReadingTurn) {

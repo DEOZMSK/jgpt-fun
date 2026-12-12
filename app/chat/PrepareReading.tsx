@@ -5,11 +5,13 @@ import type { ReadingTurn } from "../../lib/chat-thread";
 import { AskReading } from "./AskReading";
 import styles from "./chat.module.css";
 
-export function PrepareReading({ alreadyPrepared, history, preview, showWorkshopLinks }: {
+export function PrepareReading({ alreadyPrepared, history, olderThan, readingState, showWorkshopLinks, ownerAllowance }: {
   alreadyPrepared: boolean;
   history: ReadingTurn[] | null;
-  preview: "enabled" | "unavailable" | "closed";
+  olderThan: string | null;
+  readingState: "enabled" | "unavailable" | "closed";
   showWorkshopLinks: boolean;
+  ownerAllowance?: { limit: number; renewsOn: string };
 }) {
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,10 +39,13 @@ export function PrepareReading({ alreadyPrepared, history, preview, showWorkshop
         {busy ? "Calculating…" : "Prepare birth chart"}
       </button>}
     {message && <p role="alert">{message}</p>}
-    {ready && preview === "unavailable" && <p>Personal readings are temporarily unavailable.</p>}
-    {ready && preview === "closed" && <p>Personal readings are currently available by invitation.</p>}
+    {ready && readingState === "unavailable" && <p>Personal readings are temporarily unavailable.</p>}
+    {ready && readingState === "closed" && <p>Personal readings are currently available by invitation.</p>}
+    {ready && readingState === "enabled" && ownerAllowance && <p>
+      Owner allowance · {ownerAllowance.limit} readings per month. Renews <time dateTime={ownerAllowance.renewsOn}>{ownerAllowance.renewsOn}</time> (UTC).
+    </p>}
     {history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
-    {history && ((ready && preview === "enabled") || history.length > 0) &&
-      <AskReading initialHistory={history} canAsk={ready && preview === "enabled"} showWorkshopLinks={showWorkshopLinks} />}
+    {history && ((ready && readingState === "enabled") || history.length > 0) &&
+      <AskReading initialHistory={history} initialOlderThan={olderThan} canAsk={ready && readingState === "enabled"} showWorkshopLinks={showWorkshopLinks} />}
   </>;
 }
