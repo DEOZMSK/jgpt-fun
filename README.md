@@ -123,6 +123,23 @@ They persist across deployments and expire after 40 days. Ambiguous and failed
 provider calls consume a reservation. The legacy invitation and owner fallback
 keep their existing pilot markers in `reading-preview/v1/attempts/`.
 
+### Owner usage report
+
+`/admin/usage` requires the authenticated owner. Private Blob records under
+`reading-usage/v1/{production|test}/YYYY-MM/` expire after 365 days. Each real
+provider attempt schedules a separate write after the response. Replays,
+validation failures and quota denials never reach the meter. A missing write
+can leave gaps. Monitor `reading_usage_unavailable` and reconcile with the
+provider invoice. Records include UTC time, owner/customer category, model,
+service tier, token counts, immutable rate ID and save outcome. Only the
+owner's own saved answers have a turn link. No customer ID or text is copied.
+
+Costs are USD estimates from the [standard text rate](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
+Count cached tokens separately within input. Output includes reasoning.
+Keep historical rate versions when changing prices. Unknown usage or pricing
+is excluded from monetary aggregates. Reports cover recorded requests only.
+Replace the 100-record monthly read bound before widening invitation limits.
+
 ## Calculations and delivery
 
 `global-jyotish-geometric-dasha-v6` is the preserved mathematical version, not a

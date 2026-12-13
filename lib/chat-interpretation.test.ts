@@ -232,6 +232,18 @@ test("sends only question, limited context and evidence, then resolves citations
   assert.deepEqual(reading, { answer: "A test interpretation.", basis: [labels.get("D10-Moon"), labels.get("transit-Mars")] });
 });
 
+test("meters successful and incomplete provider responses without leaking usage to chat", async () => {
+  const { input } = select("D10");
+  const response = { ...await mockResponse("Answer", []).json(), model: "gpt-5.4-mini-2026-03-17",
+    service_tier: "default", usage: { input_tokens: 2134, input_tokens_details: { cached_tokens: 1024 }, output_tokens: 210 } };
+  const samples: unknown[] = [];
+  const run = (status: string) => askForInterpretation("test-key", "D10", input, [],
+    async () => Response.json({ ...response, status }), sample => samples.push(sample.tokens));
+  assert.deepEqual(await run("completed"), { answer: "Answer", basis: [] });
+  await assert.rejects(run("incomplete"));
+  assert.deepEqual(samples, Array(2).fill({ input: 2134, cached: 1024, output: 210 }));
+});
+
 test("rejects unknown evidence references and incomplete provider output", async () => {
   const { input } = select("Question");
   await assert.rejects(askForInterpretation("test-key", "Question", input, [], async () =>
