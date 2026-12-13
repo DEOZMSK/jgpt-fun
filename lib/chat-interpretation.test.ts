@@ -101,6 +101,26 @@ test("selects a dated geocentric transit and preserves both natal house referenc
   assert.equal(planReading("Transit on 2027-02-30", now, birth.timezone).date, null);
 });
 
+test("checks the evidence for undated, ambiguous, combined and unsupported requests", () => {
+  const current = select("Show transiting Jupiter");
+  assert.ok(current.audit.transit?.kind === "moment");
+  assert.equal(Date.parse(current.audit.transit.at), +now);
+  const ambiguous = select("Show Jupiter transit and Yogini on 2027-11-07 01:30 America/New_York");
+  assert.equal(ambiguous.input.evidence.transits, undefined);
+  assert.deepEqual(ambiguous.input.evidence.dashas, []);
+  assert.match(ambiguous.input.evidence.notices.join(" "), /UTC offset/);
+  const both = select("Compare my Vimshottari and Yogini on 2027-03-20 12:00 UTC");
+  assert.deepEqual(both.input.evidence.dashas.map(d => d.system), ["vimshottari", "yogini"]);
+  for (const d of both.input.evidence.dashas) {
+    assert.equal(d.atUtc, "2027-03-20T12:00:00.000Z");
+    assert.ok(d.periods.length > 0);
+  }
+  const missing = select("Show Chara dasha and D81");
+  assert.deepEqual(missing.input.evidence.dashas, []);
+  assert.deepEqual(missing.audit.charts.map(c => c.varga), ["D1"]);
+  assert.match(missing.input.evidence.notices.join(" "), /D81.*unavailable/);
+});
+
 test("archives the workshop's filtered annual events and Sade Sati intervals", () => {
   const year = calculateYearTransits({ year: 2027, timezone: birth.timezone, nodes: birth.nodes });
   const annual = select("When does Jupiter enter a sign in 2027?").audit.transit;

@@ -5,13 +5,13 @@ import type { ReadingTurn } from "../../lib/chat-thread";
 import { AskReading } from "./AskReading";
 import styles from "./chat.module.css";
 
-export function PrepareReading({ alreadyPrepared, history, olderThan, readingState, showWorkshopLinks, ownerAllowance }: {
+export function PrepareReading({ alreadyPrepared, history, olderThan, readingState, showWorkshopLinks, allowance }: {
   alreadyPrepared: boolean;
   history: ReadingTurn[] | null;
   olderThan: string | null;
   readingState: "enabled" | "unavailable" | "closed";
   showWorkshopLinks: boolean;
-  ownerAllowance?: { limit: number; renewsOn: string };
+  allowance?: { remaining: number | null; limit: number; renewsOn: string };
 }) {
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,11 +41,8 @@ export function PrepareReading({ alreadyPrepared, history, olderThan, readingSta
     {message && <p role="alert">{message}</p>}
     {ready && readingState === "unavailable" && <p>Personal readings are temporarily unavailable.</p>}
     {ready && readingState === "closed" && <p>Personal readings are currently available by invitation.</p>}
-    {ready && readingState === "enabled" && ownerAllowance && <p>
-      Owner allowance · {ownerAllowance.limit} readings per month. Renews <time dateTime={ownerAllowance.renewsOn}>{ownerAllowance.renewsOn}</time> (UTC).
-    </p>}
     {history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
     {history && ((ready && readingState === "enabled") || history.length > 0) &&
-      <AskReading initialHistory={history} initialOlderThan={olderThan} canAsk={ready && readingState === "enabled"} showWorkshopLinks={showWorkshopLinks} />}
+      <AskReading allowance={allowance} initialHistory={history} initialOlderThan={olderThan} canAsk={ready && readingState === "enabled"} showWorkshopLinks={showWorkshopLinks} />}
   </>;
 }

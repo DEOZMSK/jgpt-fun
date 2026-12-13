@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     const evidence = interpretationEvidence(archive);
     phase = "reserve";
     if (!await reserveReadingAttempt(access)) {
-      return reply(access.kind === "owner-monthly" ? "owner_limit_reached" : "preview_limit_reached", 429);
+      return reply(access.kind === "pilot" ? "preview_limit_reached" : "monthly_limit_reached", 429);
     }
     phase = "interpretation";
     const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
