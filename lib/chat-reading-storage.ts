@@ -34,20 +34,39 @@ export async function readChatReading(accountKey: string, chartKey: string, form
   return { facts: JSON.parse(body) as unknown, digest: createHash("sha256").update(body).digest("hex") };
 }
 
-/** Atomic, shared across deployments. A failed provider call still uses its reservation. */
-export async function reserveReadingAttempt(access: ReadingAccess) {
-  const monthly = access.kind === "owner-monthly";
-  const prefix = monthly ? `reading-owner/v1/${access.accountKey}/${access.month}/` : "reading-preview/v1/attempts/";
+export function reservationPrefix(access: ReadingAccess) {
+  if (access.kind === "pilot") return "reading-preview/v1/attempts/";
+  const group = access.kind === "owner-monthly" ? "reading-owner" : "reading-invited";
+  return `${group}/v1/${access.accountKey}/${access.month}/`;
+}
+
+async function takenSlots(prefix: string) {
   const reservations = await list({ prefix, limit: 100 });
   if (reservations.hasMore) throw new Error("Unexpected reading reservation count");
-  const taken = new Set(reservations.blobs.map(blob => blob.pathname));
+  return new Set(reservations.blobs.map(blob => blob.pathname));
+}
+
+export async function remainingAttempts(access: ReadingAccess) {
+  const prefix = reservationPrefix(access);
+  const taken = await takenSlots(prefix);
+  let remaining = 0;
+  for (let slot = access.firstSlot; slot <= access.lastSlot; slot++) {
+    if (!taken.has(prefix + slot)) remaining++;
+  }
+  return remaining;
+}
+
+/** Atomic, shared across deployments. A failed provider call still uses its reservation. */
+export async function reserveReadingAttempt(access: ReadingAccess) {
+  const prefix = reservationPrefix(access);
+  const taken = await takenSlots(prefix);
   for (let slot = access.firstSlot; slot <= access.lastSlot; slot++) {
     const path = `${prefix}${slot}`;
     if (taken.has(path)) continue;
     try {
       await put(path, "reserved", {
         access: "private", addRandomSuffix: false, allowOverwrite: false,
-        ...(monthly ? { ttlDays: 40 } : {}),
+        ...(access.kind !== "pilot" ? { ttlDays: 40 } : {}),
       });
       return true;
     } catch (error) {

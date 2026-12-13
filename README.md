@@ -75,14 +75,18 @@ saved profile. Only readiness is returned to the browser. The private
 systems by account key and calculation input/version. Earlier answers keep their
 `v1` archive. An existing prepared chart gains the new snapshot on the next question.
 
-### Owner readings and the invited account
+### Owner and invited readings
 
 Set the dedicated project key `JGPT_FUN_OPENAI_API_KEY` in Vercel as a server
 secret. Use `JGPT_FUN_ENABLE_PRODUCTION_READINGS=true` on Production.
 `JGPT_FUN_OWNER_MONTHLY_READING_LIMIT` accepts 1–60 in Production and
 gives the verified owner a new allowance on the first day of each month in UTC.
-The feature requires a prepared chart under the verified owner account or the
-one invited test account. Set
+Readings require a prepared chart. Set the Production secret
+`JGPT_FUN_MONTHLY_INVITEE_KEY` to one verified contact's account key from
+the owner CRM to grant five requests per UTC calendar month. This grants
+no workshop or CRM access. Remove it and redeploy to withdraw the invitation.
+The monthly count is refreshed on page load and after a submission.
+For the separate legacy two-request test invitation, set
 `JGPT_FUN_PILOT_ACCOUNT_KEY` to the dedicated tester's account key, available
 in that contact's owner CRM detail path. Scope it to the intended environment.
 The invitation grants readings only. The tester's own chat history
@@ -114,9 +118,9 @@ output cap. A conditional per-account Blob lease serializes submissions. A
 retry with the same turn ID returns the already saved exchange instead of
 using another model request. A stale device receives the updated history
 before it can submit a follow-up. Monthly reserves use private
-`reading-owner/v1/` markers scoped to the verified account and UTC month.
+`reading-owner/v1/` and `reading-invited/v1/` markers scoped to account and UTC month.
 They persist across deployments and expire after 40 days. Ambiguous and failed
-provider calls consume a reservation. The invited account and owner fallback
+provider calls consume a reservation. The legacy invitation and owner fallback
 keep their existing pilot markers in `reading-preview/v1/attempts/`.
 
 ## Calculations and delivery

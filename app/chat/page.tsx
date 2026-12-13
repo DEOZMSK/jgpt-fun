@@ -7,7 +7,7 @@ import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
 import { readChatHistory, readChatTurn } from "../../lib/chat-history-storage";
 import { readingProviderKey } from "../../lib/chat-interpretation";
-import { hasChatReading } from "../../lib/chat-reading-storage";
+import { hasChatReading, remainingAttempts } from "../../lib/chat-reading-storage";
 import { isReadingTurnId, visibleReadingTurns, type ReadingTurn } from "../../lib/chat-thread";
 import { syncVerifiedContact } from "../../lib/crm-contacts";
 import { authProjectId, requireLabUser } from "../../lib/lab-auth";
@@ -26,6 +26,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
   const readingState = readingAccess ? (readingProviderKey() ? "enabled" : "unavailable") : "closed";
   let birth: BirthSummary | null = null;
   let readingPrepared = false;
+  let remaining: number | null = null;
   let history: ReadingTurn[] | null = [];
   let olderThan: string | null = null;
   let profileAvailable = privateStorageConfigured();
@@ -38,10 +39,12 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
       const savedBirth = await readChatBirth(key);
       birth = savedBirth ? birthSummary(savedBirth) : null;
       if (savedBirth) {
-        const [prepared, page] = await Promise.all([
+        const [prepared, page, balance] = await Promise.all([
           hasChatReading(key, savedBirth, 2).then(ready => ready || hasChatReading(key, savedBirth)).catch(() => false),
           readChatHistory(key).catch(() => null),
+          readingAccess && readingAccess.kind !== "pilot" ? remainingAttempts(readingAccess).catch(() => null) : null,
         ]);
+        remaining = balance;
         readingPrepared = prepared;
         if (page) {
           const { turn } = await searchParams;
@@ -78,7 +81,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
         {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
         <PrepareReading alreadyPrepared={readingPrepared} history={history} olderThan={olderThan} readingState={readingState} showWorkshopLinks={user.owner}
-          ownerAllowance={readingAccess?.kind === "owner-monthly" ? { limit: readingAccess.lastSlot, renewsOn: readingAccess.renewsOn } : undefined} />
+          allowance={readingAccess && readingAccess.kind !== "pilot" ? { remaining, limit: readingAccess.lastSlot, renewsOn: readingAccess.renewsOn } : undefined} />
       </div>}
     </section>
     <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>

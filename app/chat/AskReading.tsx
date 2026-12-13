@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { isHistoryCursor, isReadingTurn, READING_QUESTION_LIMIT, type ReadingTurn } from "../../lib/chat-thread";
 import styles from "./chat.module.css";
 
@@ -11,16 +12,18 @@ const messages: Record<string, string> = {
   profile_required: "Save your birth profile before asking a question.",
   calculation_required: "Prepare your birth chart before asking a question.",
   preview_limit_reached: "This pilot has reached its reading limit.",
-  owner_limit_reached: "You have used this month's owner allowance.",
+  monthly_limit_reached: "You have used all your requests for this month.",
   rate_limited: "Wait a moment before asking again.",
   in_progress: "Another device is waiting for a reading on this account. Try again in a moment.",
   history_changed: "Your chat has been updated on another device. Review the new messages before sending this question.",
 };
 const unavailable = "A reading could not be generated. Your question is still here.";
 
-export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorkshopLinks }: {
+export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorkshopLinks, allowance }: {
   initialHistory: ReadingTurn[]; initialOlderThan: string | null; canAsk: boolean; showWorkshopLinks: boolean;
+  allowance?: { remaining: number | null; limit: number; renewsOn: string };
 }) {
+  const router = useRouter();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -93,6 +96,8 @@ export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorks
     } finally {
       pending.current = false;
       setBusy(false);
+      // Re-read reservations even after a timeout or a replay from another device.
+      if (allowance) router.refresh();
     }
   }
 
@@ -115,6 +120,12 @@ export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorks
         </Link></p>}
       </article>)}
     </div>}
+    {canAsk && allowance && <p role="status">
+      {showWorkshopLinks ? "Owner" : "Free"} · {allowance.remaining === null
+        ? "Request count temporarily unavailable"
+        : `${allowance.remaining} of ${allowance.limit} requests left`}.
+      {" "}Resets <time dateTime={allowance.renewsOn}>{allowance.renewsOn}</time> at 00:00 UTC.
+    </p>}
     {canAsk && <form onSubmit={ask} aria-busy={busy}>
       <label htmlFor="reading-question">{history.length ? "Ask a follow-up" : "Ask about your chart"}</label>
       <textarea id="reading-question" rows={3} required maxLength={READING_QUESTION_LIMIT} aria-describedby="reading-data"
@@ -123,7 +134,8 @@ export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorks
           setQuestion(event.currentTarget.value);
         }} readOnly={busy} />
       <p id="reading-data">OpenAI receives your question, up to three recent question-and-answer pairs, and selected chart facts. Leave personal details out of your messages.</p>
-      <button type="submit" className={styles.primary} disabled={busy || loadingHistory || !question.trim()}>
+      {allowance?.remaining === 0 && <p>Monthly limit reached. Reload after the reset to ask again.</p>}
+      <button type="submit" className={styles.primary} disabled={busy || loadingHistory || !question.trim() || allowance?.remaining === 0}>
         {busy ? "Preparing your reading…" : "Ask JyotishGPT"}
       </button>
     </form>}
