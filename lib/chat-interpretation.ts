@@ -4,9 +4,9 @@ import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { archivedReading } from "./chat-reading-source";
 import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
 import { readingDeploymentAllowed } from "./reading-access";
-import { measureResponse } from "./reading-usage";
+import { astraRate, measureResponse, standardRate } from "./reading-usage";
 
-const model = "gpt-5.4-mini-2026-03-17";
+export const comparisonModels = [standardRate.model, astraRate.model] as const;
 
 const instructions = [
   "You are a Jyotish assistant. Answer the user's question using their supplied chart facts and general knowledge of traditional Jyotish.",
@@ -85,14 +85,17 @@ export async function askForInterpretation(
   key: string, question: string, { evidence, labels }: ReturnType<typeof interpretationEvidence>,
   previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
   onUsage?: (usage: ReturnType<typeof measureResponse>) => void,
+  comparisonModel?: typeof comparisonModels[number],
 ) {
   const response = await send("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     redirect: "error",
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(comparisonModel ? 55_000 : 20_000),
     body: JSON.stringify({
-      model, instructions, store: false, max_output_tokens: 650, reasoning: { effort: "none" },
+      model: comparisonModel ?? standardRate.model, instructions, store: false,
+      max_output_tokens: comparisonModel ? 2048 : 650, reasoning: { effort: comparisonModel ? "low" : "none" },
+      ...(comparisonModel ? { service_tier: "default" } : {}),
       input: JSON.stringify({ question, previousTurns, chartFacts: evidence }),
       text: { format: {
         type: "json_schema", name: "jyotish_reading", strict: true,

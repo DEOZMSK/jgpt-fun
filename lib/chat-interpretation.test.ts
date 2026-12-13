@@ -10,6 +10,7 @@ import { calculateTransit } from "./astrology/transit-core";
 import { calculateYearTransits } from "./astrology/year-transit-core";
 import { askForInterpretation, interpretationEvidence } from "./chat-interpretation";
 import { readingAudit } from "./chat-reading-audit";
+import { compareModels, matchesComparison, parseComparison, type Comparison } from "./model-comparison";
 import { calculateChatReadingFacts, calculateReadingSource } from "./chat-reading-calculation";
 import { planReading } from "./chat-reading-plan";
 import { validReadingSource } from "./chat-reading-source";
@@ -230,6 +231,57 @@ test("sends only question, limited context and evidence, then resolves citations
     return mockResponse("A test interpretation.", ["D10-Moon", "transit-Mars", "D10-Moon"]);
   });
   assert.deepEqual(reading, { answer: "A test interpretation.", basis: [labels.get("D10-Moon"), labels.get("transit-Mars")] });
+});
+
+test("compares the same archived evidence and prompt, varying only the model", async () => {
+  const { input } = select("Show D10, Vimshottari and Yogini");
+  const question = "Compare the two periods";
+  const calls: Record<string, unknown>[] = [];
+  const pair = await compareModels("test-key", question, input, async (_url, options) => {
+    const body = JSON.parse(String(options?.body));
+    calls.push(body);
+    return Response.json({ ...await mockResponse("Answer", ["D10-Moon"]).json(),
+      model: body.model, service_tier: "default", usage: { input_tokens: 1200,
+        input_tokens_details: { cached_tokens: 0 }, output_tokens: 320 } });
+  });
+  assert.deepEqual(calls.map(c => c.model), ["gpt-5.4-mini-2026-03-17", "gpt-6.3-astra"]);
+  assert.deepEqual({ ...calls[0], model: null }, { ...calls[1], model: null });
+  assert.deepEqual(JSON.parse(String(calls[0].input)), JSON.parse(JSON.stringify({
+    question, previousTurns: [], chartFacts: input.evidence,
+  })));
+  assert.equal(calls[0].store, false);
+  assert.equal(calls[0].max_output_tokens, 2048);
+  assert.deepEqual(calls[1].reasoning, { effort: "low" });
+  assert.ok(pair.every(row => row.usage.saved && row.usage.rate && row.basis[0] === input.labels.get("D10-Moon")));
+});
+
+test("a denied model never triggers fallback or destroys the other answer", async () => {
+  const { input } = select("D10");
+  let calls = 0;
+  const rows = await compareModels("test-key", "D10", input, async (_url, options) => {
+    calls++;
+    return JSON.parse(String(options?.body)).model === "gpt-6.3-astra"
+      ? Response.json({ error: { code: "model_not_found", message: "sensitive" } }, { status: 404 })
+      : mockResponse("Answer", ["D10-Moon"]);
+  });
+  assert.equal(calls, 2);
+  assert.equal(rows[0].answer, "Answer");
+  assert.equal(rows[1].answer, null);
+  assert.equal(rows[1].usage.rate, null);
+  assert.match(rows[1].error!, /недоступна/);
+  assert.ok(!JSON.stringify(rows).includes("sensitive"));
+});
+
+test("comparison input excludes model, identity, arbitrary facts and ambiguous replays", () => {
+  for (const bad of [{ question: "q", model: "other" }, { turnId: firstId, question: "q" },
+    { account: "mine" }, { facts: [] }, { question: " " }, { question: "q".repeat(501) }, { turnId: "../" }]) {
+    assert.equal(parseComparison(bad), null);
+  }
+  const run: Comparison = { question: "q", turnId: firstId, at: now.toISOString(),
+    asOf: now.toISOString(), sections: [], notices: [], results: [] };
+  assert.ok(matchesComparison(run, parseComparison({ turnId: firstId })!));
+  assert.ok(!matchesComparison(run, { question: "q" }));
+  assert.ok(matchesComparison({ ...run, turnId: null }, parseComparison({ question: " q " })!));
 });
 
 test("meters successful and incomplete provider responses without leaking usage to chat", async () => {
