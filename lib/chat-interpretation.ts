@@ -4,6 +4,7 @@ import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { archivedReading } from "./chat-reading-source";
 import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
 import { readingDeploymentAllowed } from "./reading-access";
+import { measureResponse } from "./reading-usage";
 
 const model = "gpt-5.4-mini-2026-03-17";
 
@@ -83,6 +84,7 @@ async function providerError(response: Response) {
 export async function askForInterpretation(
   key: string, question: string, { evidence, labels }: ReturnType<typeof interpretationEvidence>,
   previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
+  onUsage?: (usage: ReturnType<typeof measureResponse>) => void,
 ) {
   const response = await send("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -106,6 +108,8 @@ export async function askForInterpretation(
   });
   if (!response.ok) throw await providerError(response);
   const result: unknown = JSON.parse(await readBoundedUtf8Stream(response.body, 32 * 1024));
+  // Even an incomplete or rejected answer may have consumed billable tokens.
+  onUsage?.(measureResponse(result));
   if (!isRecord(result) || result.status !== "completed" || !Array.isArray(result.output)) {
     throw new Error("No complete reading");
   }

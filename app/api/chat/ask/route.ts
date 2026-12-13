@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/bounded-request-body";
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { acquireChatThread, readChatHistory, readChatTurn, saveReadingTurn } from "../../../../lib/chat-history-storage";
@@ -11,6 +11,8 @@ import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
 import { acquireCalculation, allowedLabRequest } from "../../../../lib/lab-request";
 import { accountStorageKey, privateStorageConfigured } from "../../../../lib/lab-storage";
 import { readingAccessForAccount } from "../../../../lib/reading-access";
+import { measureResponse, type UsageEntry } from "../../../../lib/reading-usage";
+import { saveUsage } from "../../../../lib/reading-usage-storage";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -84,13 +86,24 @@ export async function POST(request: Request) {
       return reply(access.kind === "pilot" ? "preview_limit_reached" : "monthly_limit_reached", 429);
     }
     phase = "interpretation";
-    const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey));
+    const usage: UsageEntry = { ...measureResponse(null), owner: user.owner, at: new Date().toISOString(),
+      saved: false, ownerTurn: null };
+    // Only actual provider attempts reach this point. Keep reporting independent of chat delivery.
+    after(async () => {
+      try { await saveUsage(usage); }
+      catch { console.warn("reading_usage_unavailable"); }
+    });
+    const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey),
+      fetch, meter => Object.assign(usage, meter));
     const turn: StoredReadingTurn = {
       id: input.id, at: new Date().toISOString(), question: input.question, chartKey,
       source, ...answer,
     };
     phase = "save";
     await saveReadingTurn(key, turn);
+    usage.saved = true;
+    usage.at = turn.at;
+    if (user.owner) usage.ownerTurn = turn.id;
     return reply("answered", 200, [...turns, turn]);
   } catch (error) {
     // Never log provider responses, exception messages, or account and chart data.
