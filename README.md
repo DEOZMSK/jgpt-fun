@@ -140,6 +140,27 @@ Keep historical rate versions when changing prices. Unknown usage or pricing
 is excluded from monetary aggregates. Reports cover recorded requests only.
 Replace the 100-record monthly read bound before widening invitation limits.
 
+### Owner model comparison
+
+`/admin/compare` uses only the signed-in owner's account. Choose a recent
+version 2 reading to reuse the original question, validated archive and
+instant, or enter an independent question using the prepared owner chart.
+Both calls receive the same evidence, instructions, schema and question
+without chat history. Both run with low reasoning, standard tier and a
+2,048-token output ceiling. Normal chat keeps its own model and settings.
+
+An explicit launch calls GPT-5.4 mini and GPT-6.3 Astra once each. No
+automatic retries or substitutions. Up to five pairs per UTC month, separate
+from chat. Identical questions or the same archived turn reuse the result
+within the month. Private numbered slots under `model-comparisons/v1/`
+are scoped by environment, owner and month. Each stores a pending record
+before inference and uses a conditional write to finish. Results are shown
+for the current month and expire after 40 days. Include this prefix when
+removing owner data. Usage includes both calls even if one fails.
+See [Astra prices](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+and [cache accounting](https://developers.openai.com/api/docs/guides/prompt-caching).
+Unsupported pricing and long contexts are left unpriced.
+
 ## Calculations and delivery
 
 `global-jyotish-geometric-dasha-v6` is the preserved mathematical version, not a

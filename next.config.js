@@ -5,6 +5,7 @@ module.exports = {
   serverExternalPackages: ['sweph'],
   env: { NEXT_PUBLIC_SOURCE_URL: `https://github.com/DEOZMSK/jgpt-fun${/^[a-f0-9]{40}$/.test(revision || '') ? '/tree/' + revision : ''}` },
   outputFileTracingIncludes: {
+    '/api/admin/compare': ['./work/astrology/ephe/sepl_18.se1', './work/astrology/ephe/semo_18.se1', './node_modules/sweph/prebuilds/linux-x64/**'],
     '/api/astrology/calculate': ['./work/astrology/ephe/sepl_18.se1', './work/astrology/ephe/semo_18.se1', './node_modules/sweph/prebuilds/linux-x64/**'],
     '/api/astrology/places': ['./.generated/chat-places/*.gz'],
     '/api/chat/places': ['./.generated/chat-places/*.gz'],

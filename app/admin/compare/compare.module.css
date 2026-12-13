@@ -1,0 +1,29 @@
+.page { max-width: 1180px; margin: auto; padding: clamp(18px, 4vw, 52px) clamp(16px, 4vw, 40px); line-height: 1.55; overflow-wrap: anywhere; }
+.page nav, .line, .card header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.page a, .page summary { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.page h1 { font-size: clamp(27px, 4vw, 36px); font-weight: 700; margin-top: 24px; letter-spacing: -.035em; }
+.page h2, .card h3 { font-size: 20px; font-weight: 650; }
+.page form { display: grid; gap: 14px; background: var(--surface-soft); margin: 24px 0; border-radius: 16px; padding: clamp(14px, 3vw, 24px); grid-template-columns: minmax(0,1fr); }
+.page label, .page button { font-weight: 600; }
+.page select, .page textarea { width: 100%; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.page textarea { resize: vertical; }
+.page form button { color: white; background: var(--ink); padding: 12px 20px; border-radius: 10px; }
+.page button:disabled { opacity: .6; }
+.page section { margin-top: 32px; }
+.meta, .page time, .page details { font-size: 14px; color: var(--muted); }
+.page strong, .meta { font-variant-numeric: tabular-nums; }
+.page [role=alert] { color: #9c3029; }
+.grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin-top: 20px; }
+.card { border: 1px solid var(--line); border-radius: 14px; padding: clamp(15px, 2vw, 24px); display: flex; flex-direction: column; gap: 12px; }
+.answer { white-space: pre-wrap; line-height: 1.65; }
+.card details { margin-top: auto; border-top: 1px solid var(--line); padding-top: 14px; }
+.card details p, .pair > p { margin-top: 8px; }
+.card ul { list-style: disc; padding-left: 18px; margin: 14px 0; }
+.page .record { width: 100%; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; padding: 14px 8px; text-align: left; font-weight: normal; }
+.record time { white-space: nowrap; }
+.record[aria-pressed=true], .record:hover { background: var(--surface-soft); }
+@media (max-width: 740px) {
+  .grid { grid-template-columns: 1fr; }
+  .page form button { width: 100%; }
+  .page .record { flex-wrap: wrap; gap: 4px; }
+}

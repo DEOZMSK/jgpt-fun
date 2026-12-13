@@ -22,7 +22,7 @@ function UsageRow({ entry }: { entry: UsageEntry }) {
   return <details className={styles.row}>
     <summary>
       <time dateTime={entry.at}>{entry.at.slice(8, 10)}.{entry.at.slice(5, 7)} · {entry.at.slice(11, 19)}</time>
-      <span>{entry.owner ? "Владелец" : "Клиент"}{!entry.saved && " · без ответа"}</span>
+      <span>{entry.comparison ? "Сравнение" : entry.owner ? "Владелец" : "Клиент"}{!entry.saved && " · без ответа"}</span>
       <span className={styles.model}>{entry.model === "unknown" ? "Модель неизвестна" : entry.model}</span>
       <strong>{cost ? usd(cost.total) : "Нет оценки"}</strong>
     </summary>
@@ -30,7 +30,8 @@ function UsageRow({ entry }: { entry: UsageEntry }) {
       {tokens ? <table>
         <thead><tr><th>Тип</th><th>Токены</th><th>Стоимость</th></tr></thead>
         <tbody>
-          <tr><td>Вход без кэша</td><td>{numbers.format(tokens.input - tokens.cached)}</td><td>{usd(cost?.input ?? null)}</td></tr>
+          <tr><td>Вход без кэша</td><td>{numbers.format(tokens.input - tokens.cached - (tokens.write30 ?? 0) - (tokens.write12 ?? 0))}</td><td>{usd(cost?.input ?? null)}</td></tr>
+          {!!(tokens.write30 || tokens.write12) && <tr><td>Запись кэша</td><td>{numbers.format((tokens.write30 ?? 0) + (tokens.write12 ?? 0))}</td><td>{usd(cost?.writes ?? null)}</td></tr>}
           <tr><td>Из кэша</td><td>{numbers.format(tokens.cached)}</td><td>{usd(cost?.cached ?? null)}</td></tr>
           <tr><td>Выход</td><td>{numbers.format(tokens.output)}</td><td>{usd(cost?.output ?? null)}</td></tr>
         </tbody>
@@ -77,6 +78,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const entries = privateStorageConfigured() ? await readUsageMonth(month).catch(() => null) : null;
   return <main lang="ru" className={styles.page}>
     <Link href="/admin">← Панель владельца</Link>
+    <p><Link href="/admin/compare" prefetch={false}>Сравнение моделей →</Link></p>
     <header>
       <h1>Расходы OpenAI</h1>
       <nav aria-label="Месяц отчёта">
@@ -92,6 +94,9 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         Среднее учитывает только сохранённые ответы с известной стоимостью.</p>
       <p><a href="https://developers.openai.com/api/docs/models/gpt-5.4-mini">GPT-5.4 mini</a> за миллион токенов
         по стандартному тарифу — $0,75 за вход, $0,075 за чтение из кэша и $4,50 за выход.</p>
+      <p><a href="https://developers.openai.com/api/docs/models/gpt-6.3-astra">GPT-6.3 Astra</a> за миллион токенов
+        — $8 за вход, $0,40 за чтение из кэша, $10 за запись на 30 минут или $20 на 12 часов, $40 за выход.
+        В расходы входят оба вызова каждого сравнения.</p>
       <p>Итоговый счёт OpenAI может отличаться из-за скидок и налогов. Расходы на хостинг не включены.
         Данные хранятся до 365 дней. Учитываются только запросы с момента запуска статистики.</p>
     </aside>

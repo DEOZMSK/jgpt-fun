@@ -8,6 +8,7 @@ export default async function OwnerPage() {
     <p><Link href="/ru/astrology/home">Астрологическая мастерская</Link></p>
     <p><Link href="/admin/crm">CRM: зарегистрированные пользователи</Link></p>
     <p><Link href="/admin/usage" prefetch={false}>Расходы OpenAI</Link></p>
+    <p><Link href="/admin/compare" prefetch={false}>Сравнение моделей</Link></p>
     <p><Link href="/chat">Перейти в чат</Link></p>
   </main>;
 }
