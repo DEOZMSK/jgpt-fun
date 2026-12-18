@@ -2,7 +2,6 @@ import descope from "@descope/node-sdk";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { after } from "next/server";
-import { formatHistoricalOffset } from "../../lib/birth-coordinates";
 import { birthSummary, type BirthSummary } from "../../lib/chat-birth";
 import { readChatBirth } from "../../lib/chat-birth-storage";
 import { readChatHistory, readChatTurn } from "../../lib/chat-history-storage";
@@ -15,11 +14,19 @@ import { accountStorageKey, privateStorageConfigured } from "../../lib/lab-stora
 import { readingAccessForAccount } from "../../lib/reading-access";
 import { BirthProfileForm } from "./BirthProfileForm";
 import { ChatHeader } from "./ChatHeader";
+import { ChatSurface } from "./ChatSurface";
+import { ProfileDetails } from "./ProfileDetails";
 import { PrepareReading } from "./PrepareReading";
 import { SignOut } from "./SignOut";
 import styles from "./chat.module.css";
 
-export const viewport = { themeColor: "#fcfbf8" };
+async function chatTheme() {
+  return (await cookies()).get("chat_theme")?.value === "dark" ? "dark" : "light";
+}
+
+export async function generateViewport() {
+  return { themeColor: await chatTheme() === "dark" ? "#151513" : "#fcfbf8" };
+}
 
 export default async function ChatPage({ searchParams }: { searchParams: Promise<{ turn?: string | string[] }> }) {
   const user = await requireLabUser();
@@ -63,20 +70,16 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
   }
 
   const account = <>
-    {user.owner && <Link lang="ru" href="/admin">Панель владельца</Link>}
-    {birth && <div className={styles.savedProfile}>
-        <h3>Birth profile</h3>
-        <p>{birth.date} · {birth.time}</p>
-        <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
-        {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
-        {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-    </div>}
-    <a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a>
-    <Link href="/privacy">Privacy</Link>
+    {birth && <ProfileDetails birth={birth} />}
+    {user.owner && <Link className={styles.owner} lang="ru" href="/admin">Панель владельца <span aria-hidden="true">↗</span></Link>}
+    <div className={styles.links}>
+      <Link href="/privacy">Privacy</Link>
+      <a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code <span aria-hidden="true">↗</span></a>
+    </div>
     <SignOut />
   </>;
 
-  return <main className={styles.page}>
+  return <ChatSurface initialTheme={await chatTheme()}>
     {birth ? <PrepareReading account={account} alreadyPrepared={readingPrepared} history={history} olderThan={olderThan} readingState={readingState} showWorkshopLinks={user.owner}
           allowance={readingAccess && readingAccess.kind !== "pilot" ? { remaining, limit: readingAccess.lastSlot, renewsOn: readingAccess.renewsOn } : undefined} />
       : <>
@@ -86,5 +89,5 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
           <p role="status">Birth profiles are temporarily unavailable. Try again in a moment.</p>
         </section>}
       </>}
-  </main>;
+  </ChatSurface>;
 }

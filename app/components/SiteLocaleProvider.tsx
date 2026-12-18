@@ -13,7 +13,9 @@ export function SiteLocaleProvider({ locale, children }: { locale: SiteLocale; c
     document.documentElement.lang = currentLocale;
     const path = stripSiteLocale(pathname || "/");
     const entry = path === "/" || path === "/auth";
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", entry ? "#000000" : "#ffffff");
+    if (path !== "/chat" && !path.startsWith("/chat/")) {
+      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", entry ? "#000000" : "#ffffff");
+    }
     // These client workspaces switch presentation without discarding private form state.
     if (path === "/astrology" || path.startsWith("/astrology/")) {
       document.title = (currentLocale === "en" ? "Astrology workspace" : "Астрологическая мастерская") + " — JGPT-FUN";

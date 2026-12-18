@@ -6,6 +6,8 @@
   font-size: 16px;
   text-align: center;
 }
+/* Keep the mode switch in place when the city suggestions close on blur. */
+.form[data-step="place"] { margin-top: max(0px, (100dvh - 780px) / 2); }
 .progress, .progress span:nth-child(2), .controls, .next, .modes {
   display: flex; align-items: center; justify-content: center;
 }
@@ -15,7 +17,7 @@
 }
 .progress span:nth-child(2) { gap: 4px; }
 .progress i { width: 14px; height: 2px; border-radius: 2px; background: var(--line); }
-.progress i[data-lit="true"] { background: #c75318; }
+.progress i[data-lit="true"] { background: var(--copper); }
 .content h2 {
   font: 600 clamp(30px, 7.6vw, 44px)/1.1 "Georgia Pro", Georgia, serif;
   text-wrap: balance; letter-spacing: -.035em; margin: 16px 0 12px;
@@ -32,36 +34,36 @@
   display: block; width: 100%; text-align: center; padding: 6px 0 10px;
   font: 500 clamp(29px, 8vw, 36px)/1.25 "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums; letter-spacing: -.03em;
-  color: var(--ink); background: transparent; border-bottom: 1px solid #ada69c;
-  caret-color: #b7440c; border-radius: 0;
+  color: var(--ink); background: transparent; border-bottom: 1px solid var(--muted);
+  caret-color: var(--copper); border-radius: 0;
 }
-.digits input::placeholder { color: #a29b92; font-weight: 400; }
-.form .digits input:focus { outline: none; border-color: #ad4411; box-shadow: 0 1px #ad4411; }
-.digits label:focus-within { color: #9a3807; }
+.digits input::placeholder { color: var(--placeholder); font-weight: 400; }
+.form .digits input:focus { outline: none; border-color: var(--copper); box-shadow: 0 1px var(--copper); }
+.digits label:focus-within { color: var(--copper); }
 .controls { margin: 24px auto 0; gap: 12px; max-width: 360px; }
 .controls button { height: 52px; border-radius: 100px; font-weight: 600; }
 .back { padding: 0 16px; }
-.next { gap: 12px; flex: 1; padding: 0 14px; background: var(--ink); color: white; }
+.next { gap: 12px; flex: 1; padding: 0 14px; background: var(--ink); color: var(--paper); }
 .next svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.next:enabled:hover { background: #3a3027; }
-.back:enabled:hover { background: #eeeae4; }
+.next:enabled:hover { background: var(--action-hover); }
+.back:enabled:hover { background: var(--surface-soft); }
 .form button:disabled { cursor: default; opacity: .52; }
 .help { margin: 13px auto 0; max-width: 360px; }
 .form details, .location p, .form [role="alert"] { font-size: 14px; color: var(--muted); line-height: 1.5; }
 .form summary { padding: 11px 0; }
 .form details p { text-align: left; margin-bottom: 8px; }
-.form [role="alert"] { color: #982c13; margin-top: 14px; }
+.form [role="alert"] { color: var(--danger); margin-top: 14px; }
 .location { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-top: 24px; text-align: left; }
 .location label, .positionChoice legend { display: grid; gap: 7px; font-size: 14px; font-weight: 600; }
 .location input:not([type="checkbox"], [type="radio"]), .location select {
   min-width: 0; width: 100%; font-size: 16px; color: var(--ink); font-weight: 400;
-  padding: 13px; border-radius: 13px; border: 1px solid var(--line); background: white;
+  padding: 13px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface);
 }
 .location select { text-overflow: ellipsis; }
 .location [role="listbox"] { max-height: min(32dvh, 240px); }
-.modes { gap: 6px; padding: 3px; background: #efede7; border-radius: 40px; }
+.modes { gap: 6px; padding: 3px; background: var(--surface-soft); border-radius: 40px; }
 .modes button { flex: 1; font-size: 15px; border-radius: 32px; color: var(--muted); }
-.modes [aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #49301912; color: var(--ink); font-weight: 600; }
+.modes [aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 4px #49301912; color: var(--ink); font-weight: 600; }
 .positionChoice { min-width: 0; }
 .positionChoice legend { margin-bottom: 5px; }
 .location label:has(input:is([type="radio"], [type="checkbox"])) {
@@ -69,7 +71,7 @@
   font-size: 15px; line-height: 1.45; font-weight: 400; cursor: pointer;
 }
 .location input:is([type="checkbox"], [type="radio"]) {
-  width: 19px; height: 19px; flex: none; accent-color: #a84010; margin-top: 1px;
+  width: 19px; height: 19px; flex: none; accent-color: var(--copper); margin-top: 1px;
 }
 .summary { border-top: 1px solid var(--line); }
 .summary div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 11px 0; }

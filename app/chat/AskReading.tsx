@@ -36,6 +36,8 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
   const [fresh, setFresh] = useState<string | null>(null);
   const finish = useCallback(() => setFresh(null), []);
   const stream = useRef<HTMLDivElement>(null);
+  const readingAnchor = useRef<{ element: HTMLElement; offset: number } | null>(null);
+  const [aboveLatest, setAboveLatest] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const latestId = sending?.id ?? history.at(-1)?.id;
   const started = useRef(false);
@@ -56,6 +58,24 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
     align();
     const frame = requestAnimationFrame(align);
     return () => cancelAnimationFrame(frame);
+  }, [latestId]);
+
+  useLayoutEffect(() => {
+    const list = stream.current;
+    const anchor = readingAnchor.current;
+    readingAnchor.current = null;
+    if (list && anchor && list.contains(anchor.element)) {
+      list.scrollTop = anchor.element.offsetTop - anchor.offset;
+    }
+  }, [history]);
+
+  useEffect(() => {
+    const list = stream.current;
+    const latest = list?.lastElementChild;
+    if (!list || !latest) return;
+    const observer = new IntersectionObserver(([entry]) => setAboveLatest(!entry.isIntersecting), { root: list });
+    observer.observe(latest);
+    return () => observer.disconnect();
   }, [latestId]);
 
   useEffect(() => {
@@ -89,6 +109,12 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
           (page.olderThan !== null && !isHistoryCursor(page.olderThan))) {
         setHistoryError(messages[page?.code] || "Earlier readings are temporarily unavailable.");
         return;
+      }
+      const list = stream.current;
+      if (list) {
+        const element = Array.from(list.querySelectorAll("article")).find(item =>
+          item.offsetTop + item.offsetHeight > list.scrollTop);
+        if (element) readingAnchor.current = { element, offset: element.offsetTop - list.scrollTop };
       }
       mergeHistory(page.history);
       setOlderThan(page.olderThan);
@@ -180,6 +206,15 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
         </article>;
       })}
     </div>
+    {aboveLatest && latestId && <div className={styles.returnRow}>
+      <button type="button" onClick={() => {
+        const latest = stream.current?.lastElementChild as HTMLElement | null;
+        latest?.focus({ preventScroll: true });
+        latest?.scrollIntoView({ block: "start" });
+      }}>
+        Latest <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg>
+      </button>
+    </div>}
     {!canAsk && <div className={styles.notice}>{children}</div>}
     {canAsk && <form className={styles.dock} onSubmit={ask} aria-busy={busy}>
       {error && <p role="alert">{error}</p>}

@@ -52,7 +52,7 @@ export const Orbit = memo(function Orbit({ stage = "idle", profileStep }: {
       </filter>
     </defs>
     <g transform="translate(150 80)">
-      <g fill="none" stroke="#302d29" strokeWidth=".55">
+      <g fill="none" stroke="currentColor" strokeWidth=".55">
         <g className={styles.outerOrbit} transform="rotate(-16)">
           <ellipse rx="133" ry="40" pathLength="1"/>
           <path d="M-38 -34v-9m4 8v-9m4 8v-9M66 31v8m4-9v8m4-9v8M-105 21v8m-4-10v8"/>
@@ -60,7 +60,7 @@ export const Orbit = memo(function Orbit({ stage = "idle", profileStep }: {
         <ellipse className={styles.innerOrbit} transform="rotate(-6)" rx="83" ry="18" pathLength="1"/>
         <ellipse className={styles.dottedOrbit} transform="rotate(-34)" rx="106" ry="50" strokeDasharray=".3 4" strokeLinecap="round" strokeWidth="1"/>
       </g>
-      <g className={styles.dial} fill="none" stroke="#b5531e">
+      <g className={styles.dial} fill="none" stroke="var(--copper)">
         <g className={styles.scale}>
           <circle r="45" pathLength="60" strokeWidth="2" strokeDasharray=".15 .85" />
           <circle r="46" pathLength="60" strokeWidth="6" strokeDasharray=".25 4.75" />
@@ -74,7 +74,7 @@ export const Orbit = memo(function Orbit({ stage = "idle", profileStep }: {
       </g>
       <g className={styles.outerOrbit} transform="rotate(-16)">
         <g ref={moon} transform="translate(69 -34)">
-          <circle r="12" fill={`url(#${id}moon)`}/>
+          <circle r="12" fill={`url(#${id}moon)`} stroke="currentColor" strokeWidth=".35"/>
           <circle r="12" filter={`url(#${id}grain)`} opacity=".38"/>
         </g>
       </g>
