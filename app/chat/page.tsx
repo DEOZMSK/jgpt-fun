@@ -14,9 +14,12 @@ import { authProjectId, requireLabUser } from "../../lib/lab-auth";
 import { accountStorageKey, privateStorageConfigured } from "../../lib/lab-storage";
 import { readingAccessForAccount } from "../../lib/reading-access";
 import { BirthProfileForm } from "./BirthProfileForm";
+import { ChatHeader } from "./ChatHeader";
 import { PrepareReading } from "./PrepareReading";
 import { SignOut } from "./SignOut";
 import styles from "./chat.module.css";
+
+export const viewport = { themeColor: "#fcfbf8" };
 
 export default async function ChatPage({ searchParams }: { searchParams: Promise<{ turn?: string | string[] }> }) {
   const user = await requireLabUser();
@@ -59,31 +62,32 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
     } catch { profileAvailable = false; }
   }
 
-  return <main className={styles.page}>
-    <header>
-      <div>JyotishGPT</div>
-      <nav aria-label="Account">
-        {user.owner && <Link href="/admin">Панель владельца</Link>}
-        <SignOut />
-      </nav>
-    </header>
-    <section aria-labelledby="chat-title">
-      <h1 id="chat-title">Your Jyotish chat</h1>
-      {!profileAvailable && <p role="status">Birth profiles are temporarily unavailable. Try again in a moment.</p>}
-      {profileAvailable && !birth && <>
-        <p>Enter your birth date, exact time and birthplace to set up your personal reading.</p>
-        <BirthProfileForm />
-      </>}
-      {birth && <div className={styles.savedProfile}>
-        <h2>Birth profile saved</h2>
+  const account = <>
+    {user.owner && <Link lang="ru" href="/admin">Панель владельца</Link>}
+    {birth && <div className={styles.savedProfile}>
+        <h3>Birth profile</h3>
         <p>{birth.date} · {birth.time}</p>
         <p>{birth.place}{birth.offsetSource !== "manual" && ` · ${birth.timezone}`} · {formatHistoricalOffset(birth.utcOffsetMinutes)}</p>
         {birth.offsetSource === "manual" && <p>Historical offset verified independently</p>}
         {birth.coordinates && <p>Exact birth coordinates · {birth.coordinates.latitude}, {birth.coordinates.longitude}</p>}
-        <PrepareReading alreadyPrepared={readingPrepared} history={history} olderThan={olderThan} readingState={readingState} showWorkshopLinks={user.owner}
+    </div>}
+    <a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a>
+    <Link href="/privacy">Privacy</Link>
+    <SignOut />
+  </>;
+
+  return <main className={styles.page}>
+    {birth ? <PrepareReading account={account} alreadyPrepared={readingPrepared} history={history} olderThan={olderThan} readingState={readingState} showWorkshopLinks={user.owner}
           allowance={readingAccess && readingAccess.kind !== "pilot" ? { remaining, limit: readingAccess.lastSlot, renewsOn: readingAccess.renewsOn } : undefined} />
-      </div>}
-    </section>
-    <footer><a href={process.env.NEXT_PUBLIC_SOURCE_URL}>Source code</a> · <Link href="/privacy">Privacy</Link></footer>
+      : <>
+        <ChatHeader account={account} />
+        <section className={styles.setup}>
+          <h2>Your birth profile</h2>
+          {!profileAvailable ? <p role="status">Birth profiles are temporarily unavailable. Try again in a moment.</p> : <>
+            <p>Enter your birth date, exact time and birthplace to set up your personal reading.</p>
+            <BirthProfileForm />
+          </>}
+        </section>
+      </>}
   </main>;
 }
