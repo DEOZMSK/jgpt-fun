@@ -4,6 +4,7 @@ import { ChatHeader } from "./ChatHeader";
 import { useState, type ReactNode } from "react";
 import type { ReadingTurn } from "../../lib/chat-thread";
 import { AskReading } from "./AskReading";
+import { Orbit } from "./Orbit";
 import styles from "./chat.module.css";
 
 export function PrepareReading({ account, alreadyPrepared, history, olderThan, readingState, showWorkshopLinks, allowance }: {
@@ -52,7 +53,8 @@ export function PrepareReading({ account, alreadyPrepared, history, olderThan, r
   return <>
     <ChatHeader account={account} />
     <section className={styles.setup}>
-      <h2>{ready ? "Your chart is ready" : "Birth profile saved"}</h2>
+      <Orbit stage={busy ? "preparing" : "idle"} />
+      <h2 aria-live="polite">{ready ? "Your chart is ready" : busy ? "Calculating your birth chart" : "Birth profile saved"}</h2>
       {status}
     </section>
   </>;

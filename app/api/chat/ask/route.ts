@@ -11,6 +11,7 @@ import { authProjectId, currentLabUser } from "../../../../lib/lab-auth";
 import { acquireCalculation, allowedLabRequest } from "../../../../lib/lab-request";
 import { accountStorageKey, privateStorageConfigured } from "../../../../lib/lab-storage";
 import { readingAccessForAccount } from "../../../../lib/reading-access";
+import { readingStreamType, streamReading } from "../../../../lib/reading-progress";
 import { measureResponse, type UsageEntry } from "../../../../lib/reading-usage";
 import { saveUsage } from "../../../../lib/reading-usage-storage";
 
@@ -37,7 +38,19 @@ export async function POST(request: Request) {
   const release = acquireCalculation(request);
   if (!release) return reply("rate_limited", 429);
   let unlock: (() => Promise<void>) | null = null;
+  let completion: Promise<void> | undefined;
+  const cleanup = async () => {
+    try { await unlock?.(); }
+    catch { console.warn("reading_unlock_unavailable"); }
+    finally { release(); }
+  };
   let phase: "request" | "input_facts" | "history" | "reserve" | "interpretation" | "save" = "request";
+  const unavailable = (error: unknown) => {
+    // Never log provider responses, exception messages, or account and chart data.
+    const provider = error instanceof ReadingProviderError ? { status: error.status, category: error.category } : undefined;
+    console.warn("reading_unavailable", { phase, provider });
+    return reply("reading_unavailable", 503);
+  };
   try {
     let input: ReturnType<typeof parseReadingRequest>;
     try {
@@ -90,28 +103,37 @@ export async function POST(request: Request) {
       saved: false, ownerTurn: null };
     // Only actual provider attempts reach this point. Keep reporting independent of chat delivery.
     after(async () => {
+      await completion;
       try { await saveUsage(usage); }
       catch { console.warn("reading_usage_unavailable"); }
     });
-    const answer = await askForInterpretation(providerKey, input.question, evidence, readingContext(turns, chartKey),
-      fetch, meter => Object.assign(usage, meter));
-    const turn: StoredReadingTurn = {
-      id: input.id, at: new Date().toISOString(), question: input.question, chartKey,
-      source, ...answer,
+    const { id, question } = input;
+    const generate = async (saving?: () => void) => {
+      const answer = await askForInterpretation(providerKey, question, evidence, readingContext(turns, chartKey),
+        fetch, meter => Object.assign(usage, meter));
+      const turn: StoredReadingTurn = {
+        id, at: new Date().toISOString(), question, chartKey, source, ...answer,
+      };
+      phase = "save";
+      saving?.();
+      await saveReadingTurn(key, turn);
+      usage.saved = true;
+      usage.at = turn.at;
+      if (user.owner) usage.ownerTurn = turn.id;
+      return reply("answered", 200, [...turns, turn]);
     };
-    phase = "save";
-    await saveReadingTurn(key, turn);
-    usage.saved = true;
-    usage.at = turn.at;
-    if (user.owner) usage.ownerTurn = turn.id;
-    return reply("answered", 200, [...turns, turn]);
+    if (request.headers.get("accept") !== readingStreamType) return await generate();
+    const sources = [
+      ...archive.charts.map(({ varga }) => varga === "D1" ? "Birth chart" : varga),
+      ...archive.dashas.map(({ system }) => system === "yogini" ? "Yogini" : "Vimshottari"),
+      ...(archive.transit ? [archive.transit.kind === "sade-sati" ? "Sade Sati" : "Transits"] : []),
+    ];
+    const stream = streamReading(sources, saving => generate(saving).catch(unavailable));
+    completion = stream.done.finally(cleanup);
+    return stream.response;
   } catch (error) {
-    // Never log provider responses, exception messages, or account and chart data.
-    const provider = error instanceof ReadingProviderError ? { status: error.status, category: error.category } : undefined;
-    console.warn("reading_unavailable", { phase, provider });
-    return reply("reading_unavailable", 503);
+    return unavailable(error);
   } finally {
-    await unlock?.();
-    release();
+    if (!completion) await cleanup();
   }
 }

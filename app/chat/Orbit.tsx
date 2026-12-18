@@ -1,8 +1,11 @@
 import { memo, useEffect, useId, useRef } from "react";
+import type { ReadingProgress } from "../../lib/reading-progress";
 import styles from "./chat.module.css";
 
 // Decorative motion only. No planetary positions are inferred from the illustration.
-export const Orbit = memo(function Orbit({ moving = false }: { moving?: boolean }) {
+type OrbitStage = "idle" | "preparing" | ReadingProgress["stage"];
+export const Orbit = memo(function Orbit({ stage = "idle" }: { stage?: OrbitStage }) {
+  const moving = stage !== "idle";
   const id = useId();
   const moon = useRef<SVGGElement>(null);
   const satellite = useRef<SVGCircleElement>(null);
@@ -32,7 +35,7 @@ export const Orbit = memo(function Orbit({ moving = false }: { moving?: boolean 
       motion.removeEventListener("change", sync);
     };
   }, [moving]);
-  return <svg className={styles.orbit} data-moving={moving} viewBox="0 0 300 160" aria-hidden="true">
+  return <svg className={styles.orbit} data-moving={moving} data-stage={stage} viewBox="0 0 300 160" aria-hidden="true">
     <defs>
       <radialGradient id={id + "sun"} cx=".28" cy=".23" r=".86">
         <stop stopColor="#ffa55b"/><stop offset=".57" stopColor="#ee6819"/><stop offset="1" stopColor="#b6310a"/>
@@ -54,6 +57,14 @@ export const Orbit = memo(function Orbit({ moving = false }: { moving?: boolean 
         </g>
         <ellipse transform="rotate(-6)" rx="83" ry="18" pathLength="1"/>
         <ellipse transform="rotate(-34)" rx="106" ry="50" strokeDasharray=".3 4" strokeLinecap="round" strokeWidth="1"/>
+      </g>
+      <g className={styles.dial} fill="none" stroke="#b5531e">
+        <g className={styles.scale}>
+          <circle r="45" pathLength="60" strokeWidth="2" strokeDasharray=".15 .85" />
+          <circle r="46" pathLength="60" strokeWidth="6" strokeDasharray=".25 4.75" />
+        </g>
+        <circle className={styles.arc} r="38" pathLength="100" strokeWidth="1.4"
+          strokeLinecap="round" strokeDasharray="23 6 2 69" />
       </g>
       <g className={styles.sun}>
         <circle r="30" fill={`url(#${id}sun)`}/>
