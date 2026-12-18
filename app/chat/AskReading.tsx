@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isHistoryCursor, isReadingTurn, READING_QUESTION_LIMIT, type ReadingTurn } from "../../lib/chat-thread";
+import { ChatHeader } from "./ChatHeader";
+import { Orbit, BasisIcon } from "./Orbit";
+import { ReadingText } from "./ReadingText";
 import styles from "./chat.module.css";
 
 const messages: Record<string, string> = {
@@ -19,15 +22,47 @@ const messages: Record<string, string> = {
 };
 const unavailable = "A reading could not be generated. Your question is still here.";
 
-export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorkshopLinks, allowance }: {
+export function AskReading({ account, children, initialHistory, initialOlderThan, canAsk, showWorkshopLinks, allowance }: {
+  account: ReactNode; children: ReactNode;
   initialHistory: ReadingTurn[]; initialOlderThan: string | null; canAsk: boolean; showWorkshopLinks: boolean;
   allowance?: { remaining: number | null; limit: number; renewsOn: string };
 }) {
   const router = useRouter();
   const [question, setQuestion] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [history, setHistory] = useState(initialHistory);
+  const [sending, setSending] = useState<{id: string; question: string} | null>(null);
+  const busy = !!sending;
+  const [fresh, setFresh] = useState<string | null>(null);
+  const finish = useCallback(() => setFresh(null), []);
+  const stream = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const latestId = sending?.id ?? history.at(-1)?.id;
+  const started = useRef(false);
+
+  useLayoutEffect(() => {
+    const area = input.current;
+    if (!area) return;
+    area.style.height = "auto";
+    area.style.height = area.scrollHeight + "px";
+  }, [question, busy]);
+
+  useLayoutEffect(() => {
+    const list = stream.current;
+    if (!list || !latestId) return;
+    const target = (!started.current && document.getElementById(location.hash.slice(1))) || document.getElementById(latestId);
+    if (!target || !list.contains(target)) return;
+    const align = () => { list.scrollTop = target.offsetTop; };
+    align();
+    const frame = requestAnimationFrame(align);
+    return () => cancelAnimationFrame(frame);
+  }, [latestId]);
+
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = window.setTimeout(finish, 2800);
+    return () => window.clearTimeout(timer);
+  }, [fresh, finish]);
+  const [error, setError] = useState("");
   const [olderThan, setOlderThan] = useState(initialOlderThan);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -66,11 +101,14 @@ export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorks
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitted = question.trim();
-    if (!canAsk || pending.current || loadingHistory || !submitted) return;
+    if (!canAsk || allowance?.remaining === 0 || pending.current || loadingHistory || !submitted) return;
     const id = retryId.current ?? crypto.randomUUID();
     retryId.current = id;
     pending.current = true;
-    setBusy(true);
+    started.current = true;
+    setSending({ id, question: submitted });
+    finish();
+    if (window.matchMedia("(pointer: coarse)").matches) input.current?.blur();
     setError("");
     try {
       const response = await fetch("/api/chat/ask", {
@@ -80,8 +118,9 @@ export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorks
       });
       const result = await response.json();
       const received = Array.isArray(result?.history) && result.history.every(isReadingTurn) ? result.history : null;
-      if (response.ok && result.code === "answered" && received) {
+      if (response.ok && result.code === "answered" && received?.some((turn: ReadingTurn) => turn.id === id)) {
         mergeHistory(received);
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setFresh(id);
         retryId.current = null;
         setQuestion("");
       } else {
@@ -95,51 +134,85 @@ export function AskReading({ initialHistory, initialOlderThan, canAsk, showWorks
       setError(unavailable);
     } finally {
       pending.current = false;
-      setBusy(false);
+      setSending(null);
       // Re-read reservations even after a timeout or a replay from another device.
       if (allowance) router.refresh();
     }
   }
 
-  return <div className={styles.reading}>
+  const turns = sending ? [...history, { ...sending, answer: "", basis: [], at: "" }] : history;
+  const earlier = <>
     {olderThan && <button type="button" onClick={loadEarlier} disabled={busy || loadingHistory}>
       {loadingHistory ? "Loading earlier readings…" : "Show earlier readings"}
     </button>}
     {historyError && <p role="alert">{historyError}</p>}
-    {history.length > 0 && <div className={styles.history} role="log" aria-label="Chat history">
-      {history.map((turn) => <article aria-label="Personal reading" id={turn.id} key={turn.id}>
-        <time dateTime={turn.at}>{turn.at.slice(0, 10)}</time>
-        <h3>{turn.question}</h3>
-        <p className={styles.answer}>{turn.answer}</p>
-        {turn.basis.length > 0 && <details>
-          <summary>Calculation basis</summary>
-          <ul>{turn.basis.map((fact) => <li key={fact}>{fact}</li>)}</ul>
-        </details>}
-        {showWorkshopLinks && <p><Link prefetch={false} lang="ru" href={`/ru/astrology/reading/${turn.id}`}>
-          Открыть расчёт в мастерской
-        </Link></p>}
-      </article>)}
-    </div>}
-    {canAsk && allowance && <p role="status">
-      {showWorkshopLinks ? "Owner" : "Free"} · {allowance.remaining === null
-        ? "Request count temporarily unavailable"
-        : `${allowance.remaining} of ${allowance.limit} requests left`}.
-      {" "}Resets <time dateTime={allowance.renewsOn}>{allowance.renewsOn}</time> at 00:00 UTC.
-    </p>}
-    {canAsk && <form onSubmit={ask} aria-busy={busy}>
-      <label htmlFor="reading-question">{history.length ? "Ask a follow-up" : "Ask about your chart"}</label>
-      <textarea id="reading-question" rows={3} required maxLength={READING_QUESTION_LIMIT} aria-describedby="reading-data"
-        value={question} onChange={(event) => {
-          retryId.current = null;
-          setQuestion(event.currentTarget.value);
-        }} readOnly={busy} />
-      <p id="reading-data">OpenAI receives your question, up to three recent question-and-answer pairs, and selected chart facts. Leave personal details out of your messages.</p>
-      {allowance?.remaining === 0 && <p>Monthly limit reached. Reload after the reset to ask again.</p>}
-      <button type="submit" className={styles.primary} disabled={busy || loadingHistory || !question.trim() || allowance?.remaining === 0}>
-        {busy ? "Preparing your reading…" : "Ask JyotishGPT"}
-      </button>
+  </>;
+
+  return <>
+    <ChatHeader account={account} history={history} earlier={earlier} />
+    <div className={styles.stream} ref={stream} role="log" aria-label="Chat history">
+      {!turns.length && <div className={styles.welcome}>
+        <Orbit />
+        <h2>What would you like to understand today?</h2>
+        <p>Ask a question about your life, work or relationships.</p>
+      </div>}
+      {turns.map(turn => {
+        const waiting = sending?.id === turn.id;
+        const current = latestId === turn.id;
+        return <article aria-label="Personal reading" tabIndex={-1} id={turn.id} key={turn.id} className={styles.turn}>
+          <h2 className={styles.question} data-sending={waiting}>{turn.question}</h2>
+          {current && <Orbit moving={waiting} />}
+          {waiting ? <p className={styles.wait} role="status">Preparing your reading…</p> :
+            <>
+              <ReadingText answer={turn.answer} fresh={fresh === turn.id} finish={finish} />
+              <div className={styles.actions}>
+                {turn.basis.length > 0 && <details>
+                  <summary><BasisIcon /> Calculation basis</summary>
+                  <ul>{turn.basis.map(fact => <li key={fact}>{fact}</li>)}</ul>
+                </details>}
+                {showWorkshopLinks && <Link prefetch={false} lang="ru" href={`/ru/astrology/reading/${turn.id}`}>
+                  Открыть расчёт в мастерской
+                </Link>}
+                <time dateTime={turn.at}>{turn.at.slice(0, 10)}</time>
+              </div>
+            </>}
+        </article>;
+      })}
+    </div>
+    {!canAsk && <div className={styles.notice}>{children}</div>}
+    {canAsk && <form className={styles.dock} onSubmit={ask} aria-busy={busy}>
+      {error && <p role="alert">{error}</p>}
+      {fresh && <button type="button" className={styles.skip} onClick={finish}>Show full answer</button>}
+      <div className={styles.compose}>
+        <textarea ref={input} id="reading-question" rows={1} required maxLength={READING_QUESTION_LIMIT}
+          aria-label="Ask JyotishGPT" aria-describedby="reading-data"
+          placeholder={turns.length ? "Ask a follow-up…" : "Ask about your chart…"}
+          value={busy ? "" : question} onChange={event => {
+            retryId.current = null;
+            setQuestion(event.currentTarget.value);
+          }} readOnly={busy} onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing &&
+                window.matchMedia("(pointer: fine)").matches) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }} />
+        <button type="submit" aria-label="Send question" disabled={busy || loadingHistory || !question.trim() || allowance?.remaining === 0}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+        </button>
+      </div>
+      <details className={styles.usage}>
+        <summary>{allowance ? allowance.remaining === null ? "Request count temporarily unavailable" :
+          `${allowance.remaining} question${allowance.remaining === 1 ? "" : "s"} left this month` : "About your data"}</summary>
+        {allowance && <p>{showWorkshopLinks ? "Owner" : "Free"} · {allowance.limit} questions. Resets {allowance.renewsOn} at 00:00 UTC.</p>}
+        {history.length > 0 && <DataNotice />}
+      </details>
+      {history.length === 0 && <DataNotice />}
+      {allowance?.remaining === 0 && <p role="status">Monthly limit reached. Reload after {allowance.renewsOn} at 00:00 UTC.</p>}
     </form>}
-    {busy && <p role="status">Preparing your reading. This may take a few seconds.</p>}
-    {error && <p role="alert">{error}</p>}
-  </div>;
+  </>;
+}
+
+function DataNotice() {
+  return <p id="reading-data">OpenAI receives your question, up to three recent question-and-answer pairs, and selected chart facts. Leave personal details out of your messages.</p>;
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { ChatHeader } from "./ChatHeader";
+import { useState, type ReactNode } from "react";
 import type { ReadingTurn } from "../../lib/chat-thread";
 import { AskReading } from "./AskReading";
 import styles from "./chat.module.css";
 
-export function PrepareReading({ alreadyPrepared, history, olderThan, readingState, showWorkshopLinks, allowance }: {
-  alreadyPrepared: boolean;
+export function PrepareReading({ account, alreadyPrepared, history, olderThan, readingState, showWorkshopLinks, allowance }: {
+  account: ReactNode; alreadyPrepared: boolean;
   history: ReadingTurn[] | null;
   olderThan: string | null;
   readingState: "enabled" | "unavailable" | "closed";
@@ -33,8 +34,9 @@ export function PrepareReading({ alreadyPrepared, history, olderThan, readingSta
   }
 
   const ready = alreadyPrepared || prepared;
-  return <>
-    {ready ? <p role="status">Your birth chart calculation is ready.</p> :
+  const canAsk = ready && readingState === "enabled";
+  const status = <>
+    {!ready &&
       <button type="button" className={styles.primary} onClick={prepare} disabled={busy}>
         {busy ? "Calculating…" : "Prepare birth chart"}
       </button>}
@@ -42,7 +44,16 @@ export function PrepareReading({ alreadyPrepared, history, olderThan, readingSta
     {ready && readingState === "unavailable" && <p>Personal readings are temporarily unavailable.</p>}
     {ready && readingState === "closed" && <p>Personal readings are currently available by invitation.</p>}
     {history === null && <p role="alert">Your chat history is unavailable. Reload the page to try again.</p>}
-    {history && ((ready && readingState === "enabled") || history.length > 0) &&
-      <AskReading allowance={allowance} initialHistory={history} initialOlderThan={olderThan} canAsk={ready && readingState === "enabled"} showWorkshopLinks={showWorkshopLinks} />}
+  </>;
+  if (history && (canAsk || history.length > 0)) {
+    return <AskReading account={account} allowance={allowance} initialHistory={history} initialOlderThan={olderThan}
+      canAsk={canAsk} showWorkshopLinks={showWorkshopLinks}>{status}</AskReading>;
+  }
+  return <>
+    <ChatHeader account={account} />
+    <section className={styles.setup}>
+      <h2>{ready ? "Your chart is ready" : "Birth profile saved"}</h2>
+      {status}
+    </section>
   </>;
 }
