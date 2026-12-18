@@ -7,6 +7,7 @@ export default function PrivacyPage() {
     <p>If you submit a birth profile, its birth date, time and location are saved in private Vercel storage for your personal reading. You and the application owner can view your birth details. Chart facts are stored privately when you prepare your birth chart.</p>
     <p>When a reading is requested, OpenAI processes the question, up to three recent question-and-answer pairs, and selected chart positions, dasha periods or transit facts. We send no account email, account ID, or birth profile. Avoid including personal details in your messages. We do not request that OpenAI store the response for later retrieval.</p>
     <p>Completed exchanges are saved in private Vercel storage for up to 365 days so you can return to your chat from another device signed in to the same account.</p>
+    <p>If you choose a chat theme, a cookie remembers Light or Dark in this browser for up to a year. It contains no account or birth details.</p>
     <p>For up to 365 days, the owner can see a private usage report with request times, model, token counts, estimated costs and whether an answer was saved. The report excludes customer identifiers, messages and birth data.</p>
     <p>For monthly limits, we keep a private record of each request slot for up to 40 days. A request counts once reserved, even if the provider fails to respond. Opening a saved answer does not count.</p>
     <p><Link href="/auth">Back to sign-in</Link></p>

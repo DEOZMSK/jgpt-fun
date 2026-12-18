@@ -19,7 +19,10 @@ export function SignOut() {
   }
 
   return <>
-    <button disabled={state === "pending"} onClick={signOut} type="button">Sign out</button>
+    <button disabled={state === "pending"} onClick={signOut} type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5"/></svg>
+      {state === "pending" ? "Signing out…" : "Sign out"}
+    </button>
     {state === "failed" && <span role="alert">Could not sign out. Try again.</span>}
   </>;
 }
