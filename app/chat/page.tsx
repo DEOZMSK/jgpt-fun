@@ -81,13 +81,10 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
           allowance={readingAccess && readingAccess.kind !== "pilot" ? { remaining, limit: readingAccess.lastSlot, renewsOn: readingAccess.renewsOn } : undefined} />
       : <>
         <ChatHeader account={account} />
-        <section className={styles.setup}>
+        {profileAvailable ? <BirthProfileForm /> : <section className={styles.setup}>
           <h2>Your birth profile</h2>
-          {!profileAvailable ? <p role="status">Birth profiles are temporarily unavailable. Try again in a moment.</p> : <>
-            <p>Enter your birth date, exact time and birthplace to set up your personal reading.</p>
-            <BirthProfileForm />
-          </>}
-        </section>
+          <p role="status">Birth profiles are temporarily unavailable. Try again in a moment.</p>
+        </section>}
       </>}
   </main>;
 }
