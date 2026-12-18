@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isHistoryCursor, isReadingTurn, READING_QUESTION_LIMIT, type ReadingTurn } from "../../lib/chat-thread";
+import { readReading, readingStreamType, type ReadingProgress } from "../../lib/reading-progress";
 import { ChatHeader } from "./ChatHeader";
 import { Orbit, BasisIcon } from "./Orbit";
 import { ReadingText } from "./ReadingText";
@@ -30,7 +31,7 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
   const router = useRouter();
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState(initialHistory);
-  const [sending, setSending] = useState<{id: string; question: string} | null>(null);
+  const [sending, setSending] = useState<{id: string; question: string; progress?: ReadingProgress} | null>(null);
   const busy = !!sending;
   const [fresh, setFresh] = useState<string | null>(null);
   const finish = useCallback(() => setFresh(null), []);
@@ -113,10 +114,10 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
     try {
       const response = await fetch("/api/chat/ask", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: readingStreamType },
         body: JSON.stringify({ id, question: submitted, previousTurnId: history.at(-1)?.id ?? null }),
       });
-      const result = await response.json();
+      const result = await readReading(response, progress => setSending({ id, question: submitted, progress }));
       const received = Array.isArray(result?.history) && result.history.every(isReadingTurn) ? result.history : null;
       if (response.ok && result.code === "answered" && received?.some((turn: ReadingTurn) => turn.id === id)) {
         mergeHistory(received);
@@ -161,8 +162,8 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
         const current = latestId === turn.id;
         return <article aria-label="Personal reading" tabIndex={-1} id={turn.id} key={turn.id} className={styles.turn}>
           <h2 className={styles.question} data-sending={waiting}>{turn.question}</h2>
-          {current && <Orbit moving={waiting} />}
-          {waiting ? <p className={styles.wait} role="status">Preparing your reading…</p> :
+          {current && <Orbit stage={waiting ? sending.progress?.stage ?? "preparing" : "idle"} />}
+          {waiting ? <ReadingStatus progress={sending.progress} /> :
             <>
               <ReadingText answer={turn.answer} fresh={fresh === turn.id} finish={finish} />
               <div className={styles.actions}>
@@ -211,6 +212,17 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
       {allowance?.remaining === 0 && <p role="status">Monthly limit reached. Reload after {allowance.renewsOn} at 00:00 UTC.</p>}
     </form>}
   </>;
+}
+
+function ReadingStatus({ progress }: { progress?: ReadingProgress }) {
+  const label = !progress ? "Preparing your chart details" :
+    progress.stage === "interpreting" ? "Interpreting your chart" : "Saving your reading";
+  return <div className={styles.wait} role="status" aria-atomic="true">
+    <p key={label}>{label}</p>
+    {progress && <ul aria-label="Calculations used">
+      {progress.sources.map((source, i) => <li key={source} style={{ animationDelay: i * 65 + "ms" }}>{source}</li>)}
+    </ul>}
+  </div>;
 }
 
 function DataNotice() {
