@@ -59,22 +59,8 @@
 .setup p, .notice p { color: var(--muted); }
 .setup button, .notice button { padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); }
 .notice { text-align: center; padding-block: 14px; }
-.birthForm { display: grid; gap: 16px; margin-top: 24px; text-align: left; }
-.birthForm label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
-.birthForm input:not([type="checkbox"]):not([type="radio"]), .birthForm select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.birthForm p, .birthForm details { font-size: 14px; line-height: 1.5; }
-.birthForm details p { margin-top: 6px; }
-.birthForm summary { cursor: pointer; }
-.birthTimeFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.birthForm .confirmation { display: flex; align-items: flex-start; gap: 8px; }
-.confirmation input { margin-top: .23em; }
 .primary { background: var(--ink); color: var(--canvas); }
 .primary:disabled { opacity: .5; }
-.birthForm .error { color: #a62020; }
-.birthLocation { display: grid; gap: 10px; }
-.birthLocation > button { justify-self: start; }
-.positionChoice { display: grid; gap: 8px; }
-.positionChoice legend { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
 .stream {
   scrollbar-width: thin; scrollbar-color: #d9d5cf transparent;
   position: relative; min-height: 0; flex: 1;
@@ -94,6 +80,12 @@
   font-weight: 400; line-height: 1.42; white-space: pre-wrap;
 }
 .orbit { width: min(90%, 314px); height: auto; max-height: 22dvh; margin: 0 auto 23px; overflow: visible; }
+.orbit[data-profile="date"] .innerOrbit,
+.orbit:is([data-profile="date"], [data-profile="time"]) .outerOrbit,
+.orbit[data-profile]:not([data-profile="review"]) .dottedOrbit { opacity: 0; }
+.orbit[data-profile="time"] .dial { opacity: .8; }
+.orbit[data-profile="time"] .arc { opacity: 0; }
+.orbit[data-profile="review"] { max-height: min(14dvh, 110px); }
 .dial { opacity: 0; }
 .orbit[data-moving="true"] .dial { opacity: 1; }
 .scale { opacity: .52; }
@@ -149,8 +141,11 @@
   .turn { padding-top: 10px; }
   .question { margin-bottom: 12px; }
 }
-@media (max-width: 420px) { .birthTimeFields { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: no-preference) {
+  .orbit[data-profile] :is(.innerOrbit, .outerOrbit, .dottedOrbit) { transition: opacity .65s ease; }
+  .orbit[data-profile] .sun { animation: sunrise .7s cubic-bezier(.2,.8,.25,1) both; }
+  .orbit[data-profile] .star { animation: breathe 1.8s ease-in-out 2 alternate; }
+  .orbit[data-profile="time"] .scale { animation: revolve 60s linear infinite; }
   .question[data-sending="true"] { animation: send .42s cubic-bezier(.18,.8,.25,1) both; }
   .orbit[data-moving="true"] ellipse[pathLength] { stroke-dasharray: 1; animation: trace 1.25s ease-out both; }
   .orbit[data-moving="true"] .sun { animation: pulse 2s ease-in-out infinite alternate; }
@@ -166,6 +161,7 @@
   .answer:has(.focus) + .actions { animation: enter .45s ease-out 1.25s backwards; }
 }
 @keyframes enter { from { opacity: 0; } }
+@keyframes sunrise { from { transform: scale(.25); opacity: 0; } }
 @keyframes revolve { to { transform: rotate(360deg); } }
 @keyframes send { from { transform: translateY(min(36dvh, 260px)) scale(.94); opacity: 0; } }
 @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

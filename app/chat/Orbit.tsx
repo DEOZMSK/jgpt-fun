@@ -4,7 +4,9 @@ import styles from "./chat.module.css";
 
 // Decorative motion only. No planetary positions are inferred from the illustration.
 type OrbitStage = "idle" | "preparing" | ReadingProgress["stage"];
-export const Orbit = memo(function Orbit({ stage = "idle" }: { stage?: OrbitStage }) {
+export const Orbit = memo(function Orbit({ stage = "idle", profileStep }: {
+  stage?: OrbitStage; profileStep?: "date" | "time" | "place" | "review";
+}) {
   const moving = stage !== "idle";
   const id = useId();
   const moon = useRef<SVGGElement>(null);
@@ -35,7 +37,7 @@ export const Orbit = memo(function Orbit({ stage = "idle" }: { stage?: OrbitStag
       motion.removeEventListener("change", sync);
     };
   }, [moving]);
-  return <svg className={styles.orbit} data-moving={moving} data-stage={stage} viewBox="0 0 300 160" aria-hidden="true">
+  return <svg className={styles.orbit} data-moving={moving} data-stage={stage} data-profile={profileStep} viewBox="0 0 300 160" aria-hidden="true">
     <defs>
       <radialGradient id={id + "sun"} cx=".28" cy=".23" r=".86">
         <stop stopColor="#ffa55b"/><stop offset=".57" stopColor="#ee6819"/><stop offset="1" stopColor="#b6310a"/>
@@ -51,12 +53,12 @@ export const Orbit = memo(function Orbit({ stage = "idle" }: { stage?: OrbitStag
     </defs>
     <g transform="translate(150 80)">
       <g fill="none" stroke="#302d29" strokeWidth=".55">
-        <g transform="rotate(-16)">
+        <g className={styles.outerOrbit} transform="rotate(-16)">
           <ellipse rx="133" ry="40" pathLength="1"/>
           <path d="M-38 -34v-9m4 8v-9m4 8v-9M66 31v8m4-9v8m4-9v8M-105 21v8m-4-10v8"/>
         </g>
-        <ellipse transform="rotate(-6)" rx="83" ry="18" pathLength="1"/>
-        <ellipse transform="rotate(-34)" rx="106" ry="50" strokeDasharray=".3 4" strokeLinecap="round" strokeWidth="1"/>
+        <ellipse className={styles.innerOrbit} transform="rotate(-6)" rx="83" ry="18" pathLength="1"/>
+        <ellipse className={styles.dottedOrbit} transform="rotate(-34)" rx="106" ry="50" strokeDasharray=".3 4" strokeLinecap="round" strokeWidth="1"/>
       </g>
       <g className={styles.dial} fill="none" stroke="#b5531e">
         <g className={styles.scale}>
@@ -70,14 +72,14 @@ export const Orbit = memo(function Orbit({ stage = "idle" }: { stage?: OrbitStag
         <circle r="30" fill={`url(#${id}sun)`}/>
         <circle r="30" filter={`url(#${id}grain)`} opacity=".62"/>
       </g>
-      <g transform="rotate(-16)">
+      <g className={styles.outerOrbit} transform="rotate(-16)">
         <g ref={moon} transform="translate(69 -34)">
           <circle r="12" fill={`url(#${id}moon)`}/>
           <circle r="12" filter={`url(#${id}grain)`} opacity=".38"/>
         </g>
       </g>
-      <circle cx="-117" cy="16" r="2.5"/>
-      <g transform="rotate(-6)"><circle ref={satellite} transform="translate(45 15)" r="2.5"/></g>
+      <circle className={styles.outerOrbit} cx="-117" cy="16" r="2.5"/>
+      <g className={styles.innerOrbit} transform="rotate(-6)"><circle ref={satellite} transform="translate(45 15)" r="2.5"/></g>
       <path className={styles.star} d="M-57 -70q.7 10 10 10-9.3.6-10 10-.5-9.4-10-10 9.5-.4 10-10M99 31q.5 5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5"/>
     </g>
   </svg>;
