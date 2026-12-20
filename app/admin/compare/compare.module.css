@@ -22,6 +22,9 @@
 .page .record { width: 100%; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; padding: 14px 8px; text-align: left; font-weight: normal; }
 .record time { white-space: nowrap; }
 .record[aria-pressed=true], .record:hover { background: var(--surface-soft); }
+.trial { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); padding-bottom: 28px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.trial button { justify-self: start; background: var(--ink); color: white; border-radius: 10px; padding: 12px 18px; }
+.trial details p, .trial details h3 { margin-top: 12px; }
 @media (max-width: 740px) {
   .grid { grid-template-columns: 1fr; }
   .page form button { width: 100%; }

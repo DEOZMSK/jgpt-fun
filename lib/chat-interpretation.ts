@@ -15,8 +15,9 @@ const instructions = [
   "D1 is the Lahiri sidereal natal chart with whole-sign houses. Other D-charts are symbolic divisions. Vimshottari and Yogini use Swiss True Pushya. Keep their systems and period depths separate.",
   "Use UTC for the supplied period and transit instants. Apply the supplied transit house reference and date, and distinguish ingress from station and Sade Sati. Respect all coverage notices. If the requested method, date or fact is unavailable, explain what can be checked or ask for clarification.",
   "Explain the traditional interpretation in plain language, distinguishing it from the supplied placements. If important facts are missing, say so. Avoid guarantees and high-stakes medical, financial or legal advice.",
-  "Use English by default and honor language requests in the current question or the previous conversation. Respond in at most three short paragraphs in plain text. Return up to four exact IDs of facts used, or an empty list if none apply.",
 ].join(" ");
+const shortStyle = "Use English by default and honor language requests in the current question or the previous conversation. Respond in at most three short paragraphs in plain text. Return up to four exact IDs of facts used, or an empty list if none apply.";
+const deepStyle = "Write a detailed, self-contained English reading in plain text, about 600–900 words. Compare both dates, career and relationship tradeoffs, uncertainties and practical questions. Support each scenario with dated facts. Separate the two snapshots and the two dasha systems. Do not infer continuous transit coverage. Return up to twelve exact IDs of facts used, including evidence from both dates.";
 
 export function interpretationEvidence(archive: NonNullable<ReturnType<typeof archivedReading>>) {
   const labels = new Map<string, string>();
@@ -81,20 +82,22 @@ async function providerError(response: Response) {
   return new ReadingProviderError(response.status, category);
 }
 
-export async function askForInterpretation(
-  key: string, question: string, { evidence, labels }: ReturnType<typeof interpretationEvidence>,
-  previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
-  onUsage?: (usage: ReturnType<typeof measureResponse>) => void,
+export type Evidence = ReturnType<typeof interpretationEvidence>;
+export type ModelEvidence = Pick<Evidence, "labels"> & { evidence: Evidence["evidence"] | {
+  charts: Evidence["evidence"]["charts"]; snapshots: Array<Omit<Evidence["evidence"], "charts">>;
+} };
+export const comparisonOutput = { short: 2048, deep: 6144 };
+
+export function readingPayload(
+  question: string, { evidence, labels }: ModelEvidence,
+  previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>,
   comparisonModel?: typeof comparisonModels[number],
+  deep = false,
 ) {
-  const response = await send("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    redirect: "error",
-    signal: AbortSignal.timeout(comparisonModel ? 55_000 : 20_000),
-    body: JSON.stringify({
-      model: comparisonModel ?? standardRate.model, instructions, store: false,
-      max_output_tokens: comparisonModel ? 2048 : 650, reasoning: { effort: comparisonModel ? "low" : "none" },
+  if (deep && comparisonModel !== astraRate.model) throw new Error("Unsupported lab model");
+  return JSON.stringify({
+      model: comparisonModel ?? standardRate.model, instructions: instructions + " " + (deep ? deepStyle : shortStyle), store: false,
+      max_output_tokens: comparisonModel ? comparisonOutput[deep ? "deep" : "short"] : 650, reasoning: { effort: comparisonModel ? "low" : "none" },
       ...(comparisonModel ? { service_tier: "default" } : {}),
       input: JSON.stringify({ question, previousTurns, chartFacts: evidence }),
       text: { format: {
@@ -103,11 +106,27 @@ export async function askForInterpretation(
           type: "object", additionalProperties: false, required: ["answer", "references"],
           properties: {
             answer: { type: "string" },
-            references: { type: "array", maxItems: 4, items: { type: "string", enum: [...labels.keys()] } },
+            references: { type: "array", maxItems: deep ? 12 : 4, items: { type: "string", enum: [...labels.keys()] } },
           },
         },
       } },
-    }),
+    });
+}
+
+export async function askForInterpretation(
+  key: string, question: string, facts: ModelEvidence,
+  previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>, send = fetch,
+  onUsage?: (usage: ReturnType<typeof measureResponse>) => void,
+  comparisonModel?: typeof comparisonModels[number],
+  deep = false,
+) {
+  const { labels } = facts;
+  const response = await send("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(comparisonModel ? 55_000 : 20_000),
+    body: readingPayload(question, facts, previousTurns, comparisonModel, deep),
   });
   if (!response.ok) throw await providerError(response);
   const result: unknown = JSON.parse(await readBoundedUtf8Stream(response.body, 32 * 1024));
@@ -121,7 +140,7 @@ export async function askForInterpretation(
   if (!part || typeof part.text !== "string") throw new Error("No reading text");
   const reading: unknown = JSON.parse(part.text);
   if (!isRecord(reading) || typeof reading.answer !== "string" || !reading.answer.trim() ||
-      reading.answer.length > READING_ANSWER_LIMIT || !Array.isArray(reading.references) || reading.references.length > 4) {
+      reading.answer.length > (deep ? 14000 : READING_ANSWER_LIMIT) || !Array.isArray(reading.references) || reading.references.length > (deep ? 12 : 4)) {
     throw new Error("Invalid reading");
   }
   const basis = Array.from(new Set(reading.references), (id) => {

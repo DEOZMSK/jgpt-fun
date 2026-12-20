@@ -7,6 +7,7 @@ import { accountStorageKey, privateStorageConfigured } from "../../../lib/lab-st
 import { COMPARISONS_PER_MONTH } from "../../../lib/model-comparison";
 import { Lab } from "./Lab";
 import styles from "./compare.module.css";
+import { Trial } from "./Trial";
 
 export const metadata = { title: "Сравнение моделей · JyotishGPT" };
 
@@ -22,7 +23,9 @@ export default async function ComparisonPage() {
   return <main lang="ru" className={styles.page}>
     <nav><Link href="/admin">← Панель владельца</Link><Link href="/admin/usage" prefetch={false}>Расходы OpenAI →</Link></nav>
     <h1>Сравнение моделей</h1>
-    <p>GPT-5.4 mini и GPT-6.3 Astra получат одинаковые расчёты вашей карты и один вопрос без предыдущих сообщений.</p>
+    <Trial />
+    <h2>По моей карте</h2>
+    <p>GPT-5.4 mini и GPT-6.3 Astra получат одинаковые расчёты вашей карты и один вопрос без предыдущих сообщений. Эти запуски оплачиваются отдельно от тестовой серии.</p>
     {runs ? <Lab initial={runs} choices={choices} limit={COMPARISONS_PER_MONTH} month={month} /> :
       <p role="alert">Сравнения временно недоступны. Попробуйте обновить страницу.</p>}
   </main>;

@@ -1,4 +1,4 @@
-import { askForInterpretation, comparisonModels, type interpretationEvidence, ReadingProviderError } from "./chat-interpretation";
+import { askForInterpretation, comparisonModels, type ModelEvidence, ReadingProviderError } from "./chat-interpretation";
 import { isReadingTurnId, isRecord, READING_QUESTION_LIMIT } from "./chat-thread";
 import { measureResponse, type UsageEntry } from "./reading-usage";
 
@@ -34,9 +34,10 @@ export function matchesComparison(run: Comparison, input: ComparisonInput) {
 }
 
 export async function compareModels(key: string, question: string,
-  facts: ReturnType<typeof interpretationEvidence>, send = fetch): Promise<ComparisonResult[]> {
+  facts: ModelEvidence, send = fetch, deep = false): Promise<ComparisonResult[]> {
   // Neither model sees the other's output or the original chat answer.
-  return Promise.all(comparisonModels.map(async requested => {
+  const models = deep ? [comparisonModels[1]] : comparisonModels;
+  return Promise.all(models.map(async requested => {
     const start = performance.now();
     const usage: UsageEntry = { ...measureResponse({ model: requested }), at: new Date().toISOString(),
       owner: true, saved: false, ownerTurn: null, comparison: true };
@@ -45,7 +46,7 @@ export async function compareModels(key: string, question: string,
     let error: string | null = null;
     try {
       const result = await askForInterpretation(key, question, facts, [], send,
-        meter => Object.assign(usage, meter), requested);
+        meter => Object.assign(usage, meter), requested, deep);
       answer = result.answer;
       basis = result.basis;
       usage.saved = true;

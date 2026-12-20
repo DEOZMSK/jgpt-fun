@@ -14,6 +14,7 @@ import { accountStorageKey, privateStorageConfigured } from "../../../../lib/lab
 import { COMPARISONS_PER_MONTH, compareModels, matchesComparison, parseComparison,
   type Comparison, type ComparisonInput } from "../../../../lib/model-comparison";
 import { saveUsage } from "../../../../lib/reading-usage-storage";
+import { isRecord } from "../../../../lib/chat-thread";
 
 export const runtime = "nodejs";
 export const maxDuration = 75;
@@ -48,9 +49,21 @@ export async function POST(request: Request) {
       new URL(request.url).search) return reply("invalid", 400);
   const provider = readingProviderKey();
   if (!provider || !privateStorageConfigured()) return reply("unavailable", 503);
-  let input: ComparisonInput | null;
-  try { input = parseComparison(JSON.parse(await readBoundedUtf8Stream(request.body, 4096))); }
+  let body: unknown;
+  try { body = JSON.parse(await readBoundedUtf8Stream(request.body, 4096)); }
   catch { return reply("invalid", 400); }
+  if (isRecord(body) && Object.keys(body).length === 1 &&
+      (body.trial === "review" || body.trial === "short" || body.trial === "deep")) {
+    const release = acquireCalculation(request);
+    if (!release) return reply("busy", 429);
+    try {
+      const { ownerTrial } = await import("../../../../lib/owner-trial-storage");
+      const trial = await ownerTrial(body.trial, provider);
+      return NextResponse.json({ trial }, { headers: { "Cache-Control": "private, no-store" } });
+    } catch { return reply("unavailable", 503); }
+    finally { release(); }
+  }
+  const input = parseComparison(body);
   if (!input) return reply("invalid", 400);
   const release = acquireCalculation(request);
   if (!release) return reply("busy", 429);
