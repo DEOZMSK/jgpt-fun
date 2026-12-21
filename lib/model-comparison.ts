@@ -34,9 +34,9 @@ export function matchesComparison(run: Comparison, input: ComparisonInput) {
 }
 
 export async function compareModels(key: string, question: string,
-  facts: ModelEvidence, send = fetch, deep = false): Promise<ComparisonResult[]> {
+  facts: ModelEvidence, send = fetch, deep = false, astraOnly = false): Promise<ComparisonResult[]> {
   // Neither model sees the other's output or the original chat answer.
-  const models = deep ? [comparisonModels[1]] : comparisonModels;
+  const models = deep || astraOnly ? [comparisonModels[1]] : comparisonModels;
   return Promise.all(models.map(async requested => {
     const start = performance.now();
     const usage: UsageEntry = { ...measureResponse({ model: requested }), at: new Date().toISOString(),

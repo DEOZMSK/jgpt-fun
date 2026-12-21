@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ownerScenarios } from "./owner-scenario-storage";
+import { checkedChoice, plannerPayload, scenarioEvidence, scenarios, type Choice } from "./owner-scenarios";
+import { astraRate } from "./reading-usage";
+
+const broad: Choice = { divisions: ["D2", "D4", "D9", "D10"], periods: ["vimshottari", "yogini"], transit: "now", reason: "Synthetic test" };
+
+test("unprompted selection sees only the question and can expand the D1 baseline", () => {
+  const q = scenarios[0].question;
+  assert.deepEqual(JSON.parse(JSON.parse(plannerPayload(q)).input), { question: q });
+  const result = scenarioEvidence(q, broad);
+  assert.deepEqual(result.baseline, ["D1"]);
+  assert.deepEqual(result.input.evidence.charts.map(c => c.varga), ["D1", ...broad.divisions]);
+  assert.equal(result.input.labels.get("D1-Moon"), "D1 · Moon in Libra, house 7");
+  for (const bad of [{ endpoint: "x" }, { divisions: ["D10", "D10"] }, { divisions: ["D99"] },
+    { periods: ["invalid"] }, { transit: "30days" }, { transit: "year" }]) {
+    assert.throws(() => checkedChoice({ ...broad, ...bad }, q));
+  }
+});
+
+test("window includes every ingress/station and both sides of the exact Yogini change", () => {
+  const result = scenarioEvidence(scenarios[4].question, { ...broad, transit: "30days" });
+  const { events, dashas } = result.input.evidence;
+  assert.equal(events.length, 29);
+  assert.ok(events.every(e => e.atUtc >= "2027-04-14" && e.atUtc < "2027-05-14"));
+  const [first, second] = dashas.filter(d => d.system === "yogini");
+  assert.equal(first.periods[1].endUtc, "2027-04-23T19:07:32.685Z");
+  assert.equal(first.periods[1].endUtc, second.periods[1].startUtc);
+  assert.notEqual(first.periods[1].id, second.periods[1].id);
+  assert.notEqual(first.periods[1].lord, second.periods[1].lord);
+});
+
+function mock() {
+  let stored = "[]", rev = 0, calls = 0;
+  const io: NonNullable<Parameters<typeof ownerScenarios>[2]> = {
+    read: async () => ({ steps: JSON.parse(stored), etag: rev ? String(rev) : null }),
+    put: async (path, body, options) => {
+      assert.equal(path, "owner-trial/v2/scenarios.json");
+      assert.equal(options.access, "private");
+      if (rev ? options.ifMatch !== String(rev) : options.allowOverwrite !== false) throw new Error("Conflict");
+      stored = String(body);
+      return { etag: String(++rev) } as Awaited<ReturnType<typeof io.put>>;
+    },
+    saveUsage: async () => {},
+    send: async (_, init) => {
+      calls++;
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.model, astraRate.model);
+      assert.equal(body.store, false);
+      assert.doesNotMatch(body.input, /Greenwich|latitude|accountId/);
+      const input = JSON.parse(body.input);
+      const answer = input.chartFacts ? { answer: "Mock", references: ["D1-Moon"] } :
+        { ...broad, transit: input.question.includes("30 days") ? "30days" : "now" };
+      return Response.json({ model: body.model, service_tier: "default", status: "completed",
+        usage: { input_tokens: 4000, input_tokens_details: { cached_tokens: 0 }, output_tokens: 200 },
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(answer) }] }] });
+    },
+  };
+  return { io, calls: () => calls, run: (action: number | "review") => ownerScenarios(action, "mock", io) };
+}
+
+test("one claim for concurrent calls and no extra requests on stale actions or reload", async () => {
+  const { run, calls } = mock();
+  await run("review");
+  await assert.rejects(run(1));
+  assert.equal(calls(), 0);
+  for (let i = 0; i < 12; i++) {
+    await Promise.allSettled([run(i), run(i)]);
+    const result = await run(i);
+    assert.equal(result.steps[i].state, "ready");
+    assert.ok(result.spent + (result.next?.reserved ?? 0) <= 1_880_000_000);
+    assert.equal(calls(), i + 1);
+  }
+  const end = await run("review");
+  assert.equal(end.spent, 480_000_000);
+  assert.equal(end.next, null);
+  await assert.rejects(run(12));
+  assert.equal(calls(), 12);
+});
+
+test("unknown usage and oversized reservations prevent further charges", async () => {
+  const { run, io } = mock();
+  io.send = async () => Response.json({}, { status: 429 });
+  assert.ok((await run(0)).blocked);
+  await assert.rejects(run(1));
+  const { steps } = await io.read();
+  io.read = async () => ({ steps: [{ ...steps[0], reserved: 1_880_000_001 }], etag: "1" });
+  await assert.rejects(run("review"));
+});

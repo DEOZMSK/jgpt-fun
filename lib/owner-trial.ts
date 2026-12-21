@@ -12,11 +12,15 @@ export const trialBudget = 2_000_000_000; // nano-USD, one series, never refresh
 export type TrialStep = "short" | "deep";
 export type TrialRun = { at: string; fingerprint: string; reserved: number; rows: ComparisonResult[] };
 
-export function trialFacts() {
+export function syntheticBirth() {
   // Same synthetic Greenwich case as the engine baseline. Never read a customer profile.
-  const birth = { date: "2000-01-01", time: "12:00:00", place: "Synthetic Greenwich",
+  return { date: "2000-01-01", time: "12:00:00", place: "Synthetic Greenwich",
     latitude: 51.48, longitude: 0, timezone: "Etc/UTC", utcOffsetMinutes: 0,
     utc: "2000-01-01T12:00:00.000Z", nodes: "true", accuracy: "exact", placeId: null } as const;
+}
+
+export function trialFacts() {
+  const birth = syntheticBirth();
   const facts = calculateChatReadingFacts(birth);
   const digest = createHash("sha256").update(JSON.stringify(facts)).digest("hex");
   const labels = new Map<string, string>();

@@ -53,6 +53,18 @@ export async function POST(request: Request) {
   try { body = JSON.parse(await readBoundedUtf8Stream(request.body, 4096)); }
   catch { return reply("invalid", 400); }
   if (isRecord(body) && Object.keys(body).length === 1 &&
+      (body.scenario === "review" || (typeof body.scenario === "number" &&
+        Number.isInteger(body.scenario) && body.scenario >= 0 && body.scenario < 12))) {
+    const release = acquireCalculation(request);
+    if (!release) return reply("busy", 429);
+    try {
+      const { ownerScenarios } = await import("../../../../lib/owner-scenario-storage");
+      const series = await ownerScenarios(body.scenario, provider);
+      return NextResponse.json({ series }, { headers: { "Cache-Control": "private, no-store" } });
+    } catch { return reply("unavailable", 503); }
+    finally { release(); }
+  }
+  if (isRecord(body) && Object.keys(body).length === 1 &&
       (body.trial === "review" || body.trial === "short" || body.trial === "deep")) {
     const release = acquireCalculation(request);
     if (!release) return reply("busy", 429);
