@@ -32,15 +32,21 @@ test("window includes every ingress/station and both sides of the exact Yogini c
 });
 
 function mock() {
-  let stored = "[]", rev = 0, calls = 0;
+  let calls = 0;
+  const files = new Map<string, string>();
+  const pathAt = (index: number) => "owner-trial/v2/" + (index ? "step-" + index : "scenarios") + ".json";
   const io: NonNullable<Parameters<typeof ownerScenarios>[2]> = {
-    read: async () => ({ steps: JSON.parse(stored), etag: rev ? String(rev) : null }),
+    read: async index => JSON.parse(files.get(pathAt(index)) ?? "[null]")[0],
     put: async (path, body, options) => {
-      assert.equal(path, "owner-trial/v2/scenarios.json");
       assert.equal(options.access, "private");
-      if (rev ? options.ifMatch !== String(rev) : options.allowOverwrite !== false) throw new Error("Conflict");
-      stored = String(body);
-      return { etag: String(++rev) } as Awaited<ReturnType<typeof io.put>>;
+      if (files.has(path)) {
+        if (options.ifMatch !== "write-" + path || JSON.parse(files.get(path)!)[0].state !== "pending") throw new Error("Conflict");
+      } else {
+        assert.equal(path, pathAt(files.size));
+        assert.equal(options.allowOverwrite, false);
+      }
+      files.set(path, String(body));
+      return { etag: "write-" + path } as Awaited<ReturnType<typeof io.put>>;
     },
     saveUsage: async () => {},
     send: async (_, init) => {
@@ -84,7 +90,7 @@ test("unknown usage and oversized reservations prevent further charges", async (
   io.send = async () => Response.json({}, { status: 429 });
   assert.ok((await run(0)).blocked);
   await assert.rejects(run(1));
-  const { steps } = await io.read();
-  io.read = async () => ({ steps: [{ ...steps[0], reserved: 1_880_000_001 }], etag: "1" });
+  const first = await io.read(0);
+  io.read = async () => ({ ...first!, reserved: 1_880_000_001 });
   await assert.rejects(run("review"));
 });

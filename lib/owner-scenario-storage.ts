@@ -9,7 +9,8 @@ import { astraRate, measureResponse, parseUsageEntry, usageCost, type UsageEntry
 import { saveUsage } from "./reading-usage-storage";
 
 const budget = 1_880_000_000;
-const path = "owner-trial/v2/scenarios.json";
+// The first selection already lives at the original path. Never rewrite that receipt.
+const receipt = (i: number) => i === 0 ? "owner-trial/v2/scenarios.json" : "owner-trial/v2/step-" + i + ".json";
 const options = { access: "private", contentType: "application/json", addRandomSuffix: false } as const;
 type Entry = {
   id: number; question: string; reserved: number; state: "pending" | "failed" | "ready";
@@ -17,13 +18,13 @@ type Entry = {
   calculation?: Omit<ReturnType<typeof scenarioEvidence>, "input"> & { facts: ReturnType<typeof scenarioEvidence>["input"]["evidence"] };
 };
 
-async function read() {
-  const file = await get(path, privateRead);
-  if (!file) return { steps: [] as Entry[], etag: null };
-  if (file.statusCode !== 200 || !file.blob.etag) throw new Error("Unavailable series");
-  const steps = JSON.parse(await readBoundedUtf8Stream(file.stream, 512 * 1024));
-  if (!Array.isArray(steps) || steps.length > 2 * scenarios.length) throw new Error("Invalid series");
-  return { steps: steps as Entry[], etag: file.blob.etag };
+async function read(index: number) {
+  const file = await get(receipt(index), privateRead);
+  if (!file) return null;
+  if (file.statusCode !== 200) throw new Error("Unavailable series");
+  const steps = JSON.parse(await readBoundedUtf8Stream(file.stream, 128 * 1024));
+  if (!Array.isArray(steps) || steps.length !== 1 || !isRecord(steps[0])) throw new Error("Invalid receipt");
+  return steps[0] as Entry;
 }
 
 function priced(entry: Entry) {
@@ -75,7 +76,12 @@ async function choose(provider: string, entry: Entry, send: typeof fetch) {
 }
 
 export async function ownerScenarios(action: number | "review", provider: string, io = { read, put, saveUsage, send: fetch }) {
-  const { steps, etag } = await io.read();
+  const steps: Entry[] = [];
+  for (let i = 0; i < scenarios.length * 2; i++) {
+    const step = await io.read(i);
+    if (!step) break;
+    steps.push(step);
+  }
   const current = nextStep(steps);
   const { next } = current;
   const view = () => ({ budget, steps, ...nextStep(steps) });
@@ -83,8 +89,9 @@ export async function ownerScenarios(action: number | "review", provider: string
   if (!provider || !next || next.index !== action) throw new Error("Scenario unavailable");
   const entry: Entry = { id: next.id, question: next.question, reserved: next.reserved, state: "pending" };
   steps.push(entry);
-  // One ordered project-wide ledger. Stale reads, parallel tabs, timeouts and lost replies cannot repeat a charge.
-  const claim = await io.put(path, JSON.stringify(steps), { ...options, ...(etag ? { ifMatch: etag } : { allowOverwrite: false }) });
+  // Each step has a unique create-only claim. Use only the write response's ETag to finalize it.
+  const path = receipt(action);
+  const claim = await io.put(path, JSON.stringify([entry]), { ...options, allowOverwrite: false });
   try {
     if (next.selection) await choose(provider, entry, io.send);
     else {
@@ -100,7 +107,7 @@ export async function ownerScenarios(action: number | "review", provider: string
     entry.state = priced(entry) ? "ready" : "failed";
   } catch { entry.state = "failed"; }
   const writes = await Promise.allSettled([
-    io.put(path, JSON.stringify(steps), { ...options, ifMatch: claim.etag }),
+    io.put(path, JSON.stringify([entry]), { ...options, ifMatch: claim.etag }),
     ...(entry.usage ? [io.saveUsage(entry.usage)] : []),
   ]);
   return { ...view(), storageIssue: writes.some(s => s.status === "rejected") };
