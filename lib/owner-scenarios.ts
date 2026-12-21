@@ -7,6 +7,7 @@ import { planReading, MAX_READING_CHARTS, MAX_READING_EVENTS } from "./chat-read
 import { interpretationEvidence } from "./chat-interpretation";
 import { isRecord } from "./chat-thread";
 import { syntheticBirth } from "./owner-trial";
+import type { ChatBirth } from "./chat-birth";
 import { astraRate } from "./reading-usage";
 
 export const scenarios = [
@@ -53,8 +54,7 @@ export function checkedChoice(value: unknown, question: string): Choice {
   return value as Choice;
 }
 
-export function scenarioEvidence(question: string, selection: Choice) {
-  const birth = syntheticBirth();
+export function scenarioEvidence(question: string, selection: Choice, birth: ChatBirth = syntheticBirth()) {
   const facts = calculateChatReadingFacts(birth);
   const digest = createHash("sha256").update(JSON.stringify(facts)).digest("hex");
   const old = planReading(question, start, birth.timezone);

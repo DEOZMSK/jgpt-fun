@@ -24,6 +24,7 @@ export default async function ComparisonPage() {
   return <main lang="ru" className={styles.page}>
     <nav><Link href="/admin">← Панель владельца</Link><Link href="/admin/usage" prefetch={false}>Расходы OpenAI →</Link></nav>
     <h1>Сравнение моделей</h1>
+    <Scenarios quality />
     <Scenarios />
     <Trial />
     <h2>По моей карте</h2>

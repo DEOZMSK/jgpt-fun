@@ -21,9 +21,9 @@ export async function saveUsage(entry: UsageEntry) {
 }
 
 export async function readUsageMonth(month: string) {
-  // Current limits: 60 owner, 5 invited, 8 legacy and 10 comparison attempts.
+  // Room for the fixed 3 + 12 + 14 lab calls alongside 83 monthly attempts.
   const prefix = usageRoot(month);
-  const { blobs, hasMore } = await list({ prefix, limit: 100 });
+  const { blobs, hasMore } = await list({ prefix, limit: 125 });
   if (hasMore) throw new Error("Usage reporting limit exceeded");
   const entries: UsageEntry[] = [];
   for (let i = 0; i < blobs.length; i += 10) {

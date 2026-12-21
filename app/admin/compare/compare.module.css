@@ -27,6 +27,11 @@
 .trial details p, .trial details h3 { margin-top: 12px; }
 .trial pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; font-size: 13px; }
 .trial .card { min-width: 0; overflow-wrap: anywhere; }
+.cases { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr); }
+.pass { color: #176345; font-weight: 600; }
+.insight { padding: 14px 0 6px; color: var(--ink); }
+.insight strong { font-size: 13px; color: var(--muted); }
+.trial .insight p { margin-top: 4px; font-size: 16px; }
 @media (max-width: 740px) {
   .grid { grid-template-columns: 1fr; }
   .page form button { width: 100%; }

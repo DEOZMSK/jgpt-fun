@@ -53,13 +53,16 @@ export async function POST(request: Request) {
   try { body = JSON.parse(await readBoundedUtf8Stream(request.body, 4096)); }
   catch { return reply("invalid", 400); }
   if (isRecord(body) && Object.keys(body).length === 1 &&
-      (body.scenario === "review" || (typeof body.scenario === "number" &&
-        Number.isInteger(body.scenario) && body.scenario >= 0 && body.scenario < 12))) {
+      (Object.hasOwn(body, "scenario") || Object.hasOwn(body, "quality"))) {
+    const quality = Object.hasOwn(body, "quality");
+    const action = quality ? body.quality : body.scenario;
+    if (action !== "review" && !(typeof action === "number" && Number.isInteger(action) &&
+        action >= 0 && action < (quality ? 14 : 12))) return reply("invalid", 400);
     const release = acquireCalculation(request);
     if (!release) return reply("busy", 429);
     try {
-      const { ownerScenarios } = await import("../../../../lib/owner-scenario-storage");
-      const series = await ownerScenarios(body.scenario, provider);
+      const { ownerScenarios, ownerQuality } = await import("../../../../lib/owner-scenario-storage");
+      const series = await (quality ? ownerQuality : ownerScenarios)(action, provider);
       return NextResponse.json({ series }, { headers: { "Cache-Control": "private, no-store" } });
     } catch { return reply("unavailable", 503); }
     finally { release(); }
