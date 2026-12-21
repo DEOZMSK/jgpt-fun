@@ -6,6 +6,23 @@ import { usageCost } from "../../../lib/reading-usage";
 import styles from "./compare.module.css";
 
 const dollars = (nano: number) => "$" + (nano / 1e9).toFixed(9).replace(/0+$/, "").replace(/\.$/, "");
+const groupName = (group: string) => {
+  if (group.includes("-change-")) return group.startsWith("yogini") ? "Смена Йогини" : "Смена Вимшоттари";
+  const names: Record<string, string> = { vimshottari: "Вимшоттари", yogini: "Йогини", aspect: "Аспект",
+    transit: "Транзиты на дату", events: "События за период" };
+  return names[group] ?? group;
+};
+
+function Changes({ facts }: { facts: { group: string; text: string }[] }) {
+  return facts.filter(f => f.group.includes("-change-")).map(f => {
+    const [, pair, interval] = f.text.split(" · ");
+    const at = interval?.split(" – ")[0];
+    if (!at || !Number.isFinite(Date.parse(at))) return <p key={f.group}>{f.text}</p>;
+    return <p key={f.group}><strong>{groupName(f.group)}</strong> · {pair} · <time dateTime={at}>
+      {new Date(at).toLocaleString("ru-RU", { timeZone: "UTC", dateStyle: "long", timeStyle: "medium" })} UTC
+    </time></p>;
+  });
+}
 
 export function Scenarios({ quality = false }: { quality?: boolean }) {
   const [data, setData] = useState<ScenarioView>();
@@ -60,11 +77,12 @@ export function Scenarios({ quality = false }: { quality?: boolean }) {
             <strong>{first && second ? dollars(first.total + second.total) : first ? "Выбор " + dollars(first.total) : "Расход уточняется"}</strong>
           </header>
           <p lang="en">{step.question}</p>
-          <p className={styles.meta}>Выбрано · {[...new Set(sources.map(f => f.group))].join(" · ")}</p>
+          <p className={styles.meta}>Выбрано · {[...new Set(sources.map(f => f.group))].map(groupName).join(" · ")}</p>
           {audit && <>
             {audit.issues.length ? <p role="alert">На проверку · {audit.issues.join(" · ")}</p> :
               <p className={styles.pass}>Основания сверены · {audit.covered} из {new Set(sources.map(f => f.group)).size}</p>}
-            {audit.premise !== "absent" && <p>Аспект по расчёту · {audit.premise === "supported" ? "есть" : "нет"} · Astra · {audit.verdict}</p>}
+            {audit.premise !== "absent" && <p>Аспект по расчёту · {audit.premise === "supported" ? "есть" : "нет"} · Astra · {audit.verdict === "supported" ? "подтверждает" : audit.verdict === "contradicted" ? "отрицает" : "не указано"}</p>}
+            <Changes facts={sources} />
             <p lang="en"><strong>{audit.takeaway}</strong></p>
             <details><summary>Выводы и основания №{step.id}</summary>
               {audit.insights.map((line, i) => <div key={i} lang="en" className={styles.insight}>

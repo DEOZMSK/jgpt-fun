@@ -7,7 +7,7 @@ import { compareModels } from "./model-comparison";
 import { checkedChoice, plannerPayload, scenarioEvidence, scenarios, type Choice } from "./owner-scenarios";
 import { astraRate, measureResponse, parseUsageEntry, usageCost, type UsageEntry } from "./reading-usage";
 import { saveUsage } from "./reading-usage-storage";
-import { auditQuality, qualityCases, qualityCatalog, qualityOutput, qualityPayload, type Catalog } from "./reading-quality";
+import { auditQuality, qualityCases, qualityCatalog, qualityOutput, qualityPayload, reviewQuality, type Catalog } from "./reading-quality";
 
 const budget = 1_880_000_000;
 const qualityBudget = 1_640_000_000;
@@ -101,6 +101,13 @@ async function runSeries(action: number | "review", provider: string, io: typeof
   for (let i = 0; i < cases.length * 2; i++) {
     const step = await io.read(i, pathAt(i));
     if (!step) break;
+    if (action === "review" && quality && i % 2 && step.audit) {
+      const sample = qualityCases[Math.floor(i / 2)];
+      const previous = steps[i - 1];
+      const choice = checkedChoice(previous.choice, sample.question);
+      steps.push({ ...step, audit: reviewQuality(sample, choice, previous.catalog!, step.audit) });
+      continue;
+    }
     steps.push(step);
   }
   const current = nextStep(steps, quality);

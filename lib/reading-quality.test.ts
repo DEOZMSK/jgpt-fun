@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auditQuality, qualityCases, qualityCatalog, type Catalog } from "./reading-quality";
+import { auditQuality, qualityCases, qualityCatalog, reviewQuality, type Catalog } from "./reading-quality";
 import type { Choice } from "./owner-scenarios";
 
 const choice: Choice = { divisions: [], periods: [], transit: "none", reason: "Test" };
@@ -48,4 +48,17 @@ test("period change and interval events need independent citations", () => {
   assert.deepEqual(auditQuality(item, c, raw).issues, []);
   raw.insights = raw.insights.filter(r => !r.group.includes("change") && r.group !== "events");
   assert.equal(auditQuality(item, c, raw).issues.length, 2);
+});
+
+test("review distinguishes negation from a guarantee without changing the stored receipt", () => {
+  const item = qualityCases[6];
+  const catalog = qualityCatalog(item, choice);
+  const raw = { ...draft(catalog), premise: "contradicted",
+    takeaway: "Even if it were, it would not mean you are destined to struggle with opening up." };
+  const prior = { ...auditQuality(item, catalog, raw), issues: ["Проверить утверждение вне расчётной части"] };
+  assert.deepEqual(reviewQuality(item, choice, catalog, prior).issues, []);
+  assert.equal(prior.issues.length, 1);
+  raw.takeaway += " You are destined to struggle.";
+  assert.equal(auditQuality(item, catalog, raw).issues.length, 1);
+  assert.ok(reviewQuality(item, choice, { ...catalog, engine: "other" }, prior).issues.length > 1);
 });

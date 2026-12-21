@@ -103,7 +103,9 @@ export function auditQuality(item: Case, catalog: Catalog, raw: unknown) {
   const issues = new Set<string>();
   function prose(value: unknown) {
     if (typeof value !== "string" || !value.trim() || value.length > 850) throw new Error("Invalid text");
-    if (technical.test(value.normalize("NFKC")) || /\b(?:guarantees?|definitely will|destined to|will certainly)\b/i.test(value))
+    const normalized = value.normalize("NFKC").replace(/[’]/g, "'");
+    const affirmative = normalized.replace(/\b(?:(?:does|would|did|will) (?:not|never) mean (?:that )?(?:you are|you're)|(?:doesn't|wouldn't|didn't|won't) mean (?:that )?(?:you are|you're)|(?:are|is) not|aren't|isn't|never) destined to\b/gi, "");
+    if (technical.test(normalized) || /\b(?:guarantees?|definitely will|destined to|will certainly)\b/i.test(affirmative))
       issues.add("Проверить утверждение вне расчётной части");
     return value.trim();
   }
@@ -132,4 +134,16 @@ export function auditQuality(item: Case, catalog: Catalog, raw: unknown) {
   const takeaway = prose(raw.takeaway), nextStep = prose(raw.nextStep);
   return { takeaway, insights, nextStep, issues: [...issues], covered: seen.size, premise: actual,
     verdict: raw.premise === "supported" || raw.premise === "contradicted" ? raw.premise : "absent" };
+}
+
+// Re-evaluate stored evidence locally. Never edit receipts or issue another provider request.
+export function reviewQuality(item: Case, choice: Choice, stored: Catalog, audit: ReturnType<typeof auditQuality>) {
+  const fresh = qualityCatalog(item, choice);
+  if (JSON.stringify(fresh) !== JSON.stringify(stored))
+    return { ...audit, issues: [...audit.issues, "Расчёт изменился после сохранения"] };
+  if (audit.issues.includes("Чужое или неизвестное основание")) return audit;
+  return auditQuality(item, fresh, {
+    ...audit, premise: audit.verdict,
+    insights: audit.insights.map(row => ({ group: row.group, ids: row.sources.map(f => f.id), meaning: row.meaning })),
+  });
 }
