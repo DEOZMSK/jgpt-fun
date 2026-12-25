@@ -1,0 +1,72 @@
+import type { VargaChart } from "./contracts";
+import { CLASSICAL, d1Links, type Lord } from "./d1-links";
+import { bhavaArudhas, charaKarakas, emptyArudhaSelection, type KARAKA_ROLES } from "./karakas-arudhas";
+
+export const QUESTION_METHOD = "owner-d1-topics-v2";
+const namedPlanets: Record<Lord, RegExp> = {
+  Sun: /\bsun\b|солнц/u, Moon: /\bmoon\b|лун[аеуыой]/u, Mars: /\bmars\b|марс/u,
+  Mercury: /\bmercury\b|меркур/u, Jupiter: /\bjupiter\b|юпитер/u,
+  Venus: /\bvenus\b|венер/u, Saturn: /\bsaturn\b|сатурн/u,
+};
+type Role = typeof KARAKA_ROLES[number];
+type Topic = "work" | "home" | "money" | "partner" | "education" | "self";
+
+// Explicit workshop hypotheses for review. These do not score outcomes or replace the reader's planner.
+const routes: { topic: Topic; match: RegExp; houses: number[]; role?: Role }[] = [
+  { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|run a team|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
+  { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|another country|home|rent\w*|flat|households?|housing)\b|переезд|переех|за границ|жиль|аренд|квартир|недвижим/u, houses: [4] },
+  { topic: "money", match: /\b(?:money|financ\w*|income|pay|salary|earnings|savings|expenses|rent\w*|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет/u, houses: [2] },
+  { topic: "partner", match: /\b(?:marriage|marry|spouse|husband|wife|partner|relationships?|wedding)\b|брак|супруг|отношени|партн[её]р|замуж|женить|(?:^|\P{L})(?:муж[ауе]?|жен[аыеу])(?:$|\P{L})/u, houses: [7, 12], role: "DK" },
+  { topic: "education", match: /\b(?:education|stud(?:y|ies|ying)|school|university|college|learn\w*)\b|уч[её]б|учиться|образован|обучен|университет/u, houses: [4, 5] },
+  { topic: "self", match: /\b(?:identity|personality|self|image|reputation|purpose)\b|личност|характер|призвани|репутаци|самореализаци/u, houses: [1], role: "AK" },
+];
+
+export function questionTools(chart: VargaChart, question: string) {
+  const d1 = d1Links(chart);
+  if (!d1) return null;
+  const q = question.slice(0, 500).toLowerCase().replaceAll("ё", "е");
+  const topics = routes.filter(r => r.match.test(q));
+  const selected = new Set(topics.flatMap(t => t.houses));
+  for (const m of q.matchAll(/(?:^|[^\p{L}\d])(1[0-2]|[1-9])(?:st|nd|rd|th|[- ]?(?:й|го|му|ом))?\s+(?:house\b|дом(?:а|у|е|ом)?(?:$|\P{L}))/gu)) selected.add(Number(m[1]));
+  for (const m of q.matchAll(/(?:\bhouse|дом)\s*№?\s*(1[0-2]|[1-9])(?![\p{L}\d])/gu)) selected.add(Number(m[1]));
+  for (const m of q.matchAll(/(?:^|[^\p{L}\d])[aа](1[0-2]|[1-9])(?![\p{L}\d])/gu)) selected.add(Number(m[1]));
+  if (/\bal\b|арудха[- ]лагн/u.test(q)) selected.add(1);
+  if (/\bul\b|упапад|upapada/u.test(q)) selected.add(12);
+  const roles = new Set(topics.flatMap(t => t.role ? [t.role] : []));
+  if (/\bak\b|atmakaraka|атмакарак/u.test(q)) roles.add("AK");
+  if (/\bamk\b|amatyakaraka|аматьякарак/u.test(q)) roles.add("AmK");
+  if (/\bdk\b|darakaraka|даракарак/u.test(q)) roles.add("DK");
+
+  const houses = d1.houses.filter(h => selected.has(h.number));
+  const rulers = new Set(houses.map(h => h.lord.name));
+  const allPairs = /maitri|майтри/u.test(q);
+  const allExchanges = /parivartana|паривартан|mutual exchange|обмен знак/u.test(q);
+  const paka = selected.has(1) || /paaka|paka[- ]lagna|пака[- ]лагн/u.test(q);
+  const arudhas = selected.size ? bhavaArudhas(chart, emptyArudhaSelection()).rows.filter(a => selected.has(a.house)) : [];
+  const karakas = roles.size ? charaKarakas(chart).rows.filter(k => roles.has(k.role)) : [];
+  const named = CLASSICAL.filter(name => namedPlanets[name].test(q));
+  const relevant = new Set<Lord>([...rulers, ...named]);
+  if (paka) relevant.add(d1.paka.name);
+  for (const role of karakas) {
+    const planet = role.planets[0]?.name;
+    if (role.status === "assigned" && planet && planet !== "Rahu") relevant.add(planet);
+  }
+  const overview = !q.trim();
+  const allHouses = overview || /bhava[- ]?bala|ashtaka?varga|\b[bs]av\b|бхава[- ]?бал|аштакаварг|сила домов|(?:rashi|graha)[- ]?drishti|(?:раши|граха)[- ]?дришти/u.test(q);
+  const allPlanets = overview || /(?:shad|sthana|dig|kala|chesh?ta|drik|naisargika)[- ]?bala|(?:шад|стхана|диг|кала|чешта|дрик|найсаргика)[- ]?бал/u.test(q)
+    || /baladi|vimsh?opaka|vaish?esh?ikamsa|балади|вимшопак|вайшешикамш|сила планет|\bbav\b|бхинна[- ]?аштакаварг/u.test(q)
+    || /(?:ishta|kashta)[- ]?phala|(?:ишта|кашта)[- ]?пхал/u.test(q);
+  const focus = {
+    planets: CLASSICAL.filter(name => relevant.has(name) || (allPlanets && !relevant.size)),
+    houses: d1.houses.map(h => h.number).filter(n => selected.has(n) || (allHouses && !selected.size && !named.length)),
+    named,
+  };
+  return {
+    method: QUESTION_METHOD, d1, topics: topics.map(r => r.topic), houses, arudhas, karakas, focus,
+    paka: paka ? d1.paka : null,
+    exchanges: d1.exchanges.filter(({ a, b }) => allExchanges || selected.has(a.house) || selected.has(b.house)),
+    links: d1.links.filter(({ from, to }) => allPairs || (rulers.has(from) && rulers.has(to))),
+    allExchanges, allPairs,
+    needsTiming: /\b(?:when|now|timing|period|transit\w*|dasha\w*|next|20\d\d)\b|когда|сейчас|период|транзит|даш[аиу]/u.test(q),
+  };
+}

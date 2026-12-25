@@ -3,6 +3,7 @@ import { SIGNS, VARGAS } from "../../../lib/astrology/contracts";
 import { chartConditions, COMBUSTION_SOURCES, DIGNITY_SOURCE, MARS_MOOLATRIKONA_SOURCE, MOOLATRIKONA_METHOD, type SignDignity } from "../../../lib/astrology/planet-condition";
 import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import { degreeLabel } from "./AstrologyChart";
+import { QuestionTools } from "./QuestionTools";
 import styles from "./workspace.module.css";
 
 export function dignityLabel(d: SignDignity, locale: AstrologyLocale) {
@@ -19,6 +20,7 @@ export function PlanetConditions({ result, varga, locale, onSelect }: { result: 
     <div className={styles.conditionHeading}><div><h2>{t("Position readings", "Прочтение положений")}</h2><p>{t("Sign dignity, moolatrikona and proximity to the Sun", "Достоинство в знаке, мулатрикона и близость к Солнцу")}</p></div>
       {result && <label>{t("Chart for dignities", "Карта для достоинств")}<select aria-label={t("Chart for dignities", "Карта для достоинств")} value={selected} onChange={e => onSelect(e.target.value as Varga)}>{VARGAS.filter(v => result.charts[v]).map(v => <option key={v} value={v}>{v}</option>)}</select></label>}</div>
     {!chart || !result ? <p>{t("Open or calculate a chart first.", "Сначала открой или рассчитай карту.")}</p> : <>
+      {result.charts.D1 && <QuestionTools result={result} locale={locale} />}
       <div className={styles.tableScroll} tabIndex={0}><table data-condition-varga={selected} data-moolatrikona-method={MOOLATRIKONA_METHOD}><caption>{selected} · {t("Sign rules for seven planets; moolatrikona and combustion always from D1", "Правила знаков для семи планет; мулатрикона и сожжение всегда по D1")}</caption>
         <thead><tr><th>{t("Planet", "Планета")}</th><th>{t("Position", "Положение")}</th><th>{t("Dignity", "Достоинство")}</th><th>{t("Combustion · D1", "Сожжение · D1")}</th><th>{t("Sun separation / orb", "От Солнца / порог")}</th><th>{t("Moolatrikona · D1", "Мулатрикона · D1")}</th></tr></thead>
         <tbody>{chartConditions(chart, result.planets).map(row => <tr key={row.name} data-condition-planet={row.name} data-combustion={row.combustion.status} data-moolatrikona={row.moolatrikona.status}>

@@ -17,3 +17,29 @@ recorded but may differ across operating systems.
 
 Record changes to mathematical methods with explicit versions and control tests.
 Saved results keep their original version and are never silently replaced.
+
+## Derived D1 checks in the owner workshop
+
+`d1-seven-lords-maitri-v1` reads the complete natal `rashi-whole-sign-v1` chart.
+It uses seven classical rulers from the existing sign dignity table. Paka Lagna
+is the sign of the ascendant ruler. Parivartana requires two distinct rulers
+occupying each other's signs. Emit one pair, with both occupied houses. A
+longer dispositor cycle is not a pair. No classification or auspiciousness
+is inferred. The directional Maitri table combines a natural score of −1, 0
+or +1 with +1 for inclusive offsets 2, 3, 4, 10, 11, 12 and −1 otherwise.
+The resulting five categories describe the relation only. They do not measure
+aggregate strength. See P.V.R. Narasimha Rao, [tables 7–8](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=49),
+[section 7.3.5](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=83)
+and [the exchange example](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=143).
+
+`owner-d1-topics-v2` is a local bilingual keyword experiment. It maps work
+to 10/AmK, home to 4, income to 2, partnership to 7/12/DK, education to 4/5
+and self to 1/AK. It selects the associated bhava arudhas, exchanges involving
+selected houses and directed links among distinct rulers. Arudha co-lords and
+karaka ties keep their original conventions. Timing requires a separate check.
+This mapping is a product hypothesis. No question, result or flag is persisted,
+forwarded to the public chat or sent to a model. No historical replay changes.
+
+The [owner strength profile](workshop-strength.md) explains the six planetary
+components, house strengths, aspects, temporal limits, related divisional
+measures and the handling of overlapping evidence.
