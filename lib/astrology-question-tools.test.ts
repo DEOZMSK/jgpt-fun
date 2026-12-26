@@ -71,6 +71,7 @@ test("Selected houses, ties, mixed topics, explicit labels and out-of-scope ques
 
 test("The same relocation question selects the same checks and different evidence across two synthetic charts", () => {
   const q = "I can run a team abroad, but my husband would stay behind and we'd have two households to pay for. How should I weigh this offer right now?";
+  const ru = "Меня зовут руководить командой за границей, супруг остаётся дома, придётся платить за два жилья. Стоит ли ехать сейчас?";
   for (const [date, time, timezone, latitude, longitude, nodes, expected] of [
     ["1980-02-29", "03:14:15", "Australia/Sydney", -33.86, 151.21, "mean", ["Venus", 4, "Mercury", "Saturn"]],
     ["1996-09-18", "14:50:00", "Asia/Kolkata", 28.61, 77.21, "true", ["Mercury", 2, "Rahu", "Mercury"]],
@@ -78,12 +79,23 @@ test("The same relocation question selects the same checks and different evidenc
     const d1 = calculateAstrology({ date, time, timezone, latitude, longitude, nodes, accuracy: "exact", place: "Synthetic" }).charts.D1;
     const before = structuredClone(d1);
     const r = questionTools(d1, q)!;
+    assert.deepEqual(questionTools(d1, ru), r);
     assert.deepEqual(r.topics, ["work", "home", "money", "partner"]);
     assert.deepEqual(r.houses.map(h => h.number), [2, 4, 7, 10, 12]);
     assert.deepEqual([r.houses[3].lord.name, r.arudhas[3].sign, ...r.karakas.map(k => k.planets[0].name)], expected);
     assert.equal(r.needsTiming, true);
     assert.deepEqual(d1, before);
   }
+});
+
+test("Payment language identifies costs without mistaking free work or clothing for a money question", () => {
+  const d1 = chart([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const topics = (q: string) => questionTools(d1, q)!.topics;
+  assert.deepEqual(topics("Придётся платить за жильё"), ["home", "money"]);
+  assert.deepEqual(topics("Сколько заплатить за квартиру?"), ["home", "money"]);
+  assert.deepEqual(topics("Paying for two households"), ["home", "money"]);
+  assert.deepEqual(topics("Бесплатная учёба"), ["education"]);
+  assert.deepEqual(topics("Платье для работы"), ["work"]);
 });
 
 test("Three archived synthetic fixtures retain their distinct D1 exchanges", () => {

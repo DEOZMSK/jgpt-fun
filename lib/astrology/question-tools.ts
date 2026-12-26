@@ -15,7 +15,7 @@ type Topic = "work" | "home" | "money" | "partner" | "education" | "self";
 const routes: { topic: Topic; match: RegExp; houses: number[]; role?: Role }[] = [
   { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|run a team|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
   { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|another country|home|rent\w*|flat|households?|housing)\b|переезд|переех|за границ|жиль|аренд|квартир|недвижим/u, houses: [4] },
-  { topic: "money", match: /\b(?:money|financ\w*|income|pay|salary|earnings|savings|expenses|rent\w*|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет/u, houses: [2] },
+  { topic: "money", match: /\b(?:money|financ\w*|income|pay(?:ing|ments?)?|salary|earnings|savings|expenses|rent\w*|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет|(?:^|\P{L})(?:за|вы)?плат(?:ить|ят|им|ит|ишь|ите|ил[аои]?|еж[а-я]*)(?!\p{L})/u, houses: [2] },
   { topic: "partner", match: /\b(?:marriage|marry|spouse|husband|wife|partner|relationships?|wedding)\b|брак|супруг|отношени|партн[её]р|замуж|женить|(?:^|\P{L})(?:муж[ауе]?|жен[аыеу])(?:$|\P{L})/u, houses: [7, 12], role: "DK" },
   { topic: "education", match: /\b(?:education|stud(?:y|ies|ying)|school|university|college|learn\w*)\b|уч[её]б|учиться|образован|обучен|университет/u, houses: [4, 5] },
   { topic: "self", match: /\b(?:identity|personality|self|image|reputation|purpose)\b|личност|характер|призвани|репутаци|самореализаци/u, houses: [1], role: "AK" },
