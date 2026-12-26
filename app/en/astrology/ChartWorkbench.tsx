@@ -91,7 +91,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
         <p>{data.ui.selectedProfileId ? t("This record contains birth details only. One calculation fills Rashi, all 20 charts, planetary positions and the available periods.", "В этой записи пока только данные рождения. Один расчёт заполнит Раши, все 20 карт, положения планет и доступные периоды.") : t("Choose a saved person in My charts or enter birth details. The tools will use that person's calculation.", "Выбери сохранённого человека в «Моих картах» или введи данные рождения. Инструменты используют расчёт выбранного человека.")}</p>
         {onPrepareChart ? <button type="button" className={styles.primary} disabled={busy} onClick={onPrepareChart}>{data.ui.selectedProfileId ? t("Calculate chart", "Рассчитать карту") : t("Enter birth details", "Ввести данные рождения")}</button> : <p>{t("Use the calculation button above, or open Edit to complete the birth details.", "Нажми кнопку расчёта выше или открой «Изменить», чтобы заполнить данные рождения.")}</p>}
       </section> : <>
-      {panel === "readings" && <PlanetConditions result={result} varga={data.ui.varga} locale={locale} onSelect={varga => act({ type: "select-varga", varga })} />}
+      {panel === "readings" && <PlanetConditions key={calculation?.id} result={result} varga={data.ui.varga} locale={locale} onSelect={varga => act({ type: "select-varga", varga })} />}
       {panel === "karakas" && <KarakaView result={result} locale={locale} />}
       {panel === "arudhas" && <ArudhaView result={result} selection={data.ui.arudhas} locale={locale} act={act} />}
       {panel === "aspects" && result && <AspectView result={result} selection={data.ui.aspects} locale={locale} act={act} />}

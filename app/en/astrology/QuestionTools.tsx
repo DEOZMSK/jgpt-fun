@@ -6,6 +6,7 @@ import { questionTools } from "../../../lib/astrology/question-tools";
 import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import styles from "./workspace.module.css";
 import { StrengthView } from "./StrengthView";
+import { TimingPanel } from "./TimingComparison";
 
 type Props = { result: AstrologyCalculation; locale: AstrologyLocale };
 
@@ -39,8 +40,8 @@ function QuestionReport({ result, locale }: Props) {
   };
   const simple = (n: number) => n === 0 ? levels.neutral : n > 0 ? levels.friend : levels.enemy;
   const house = t("House", "Дом");
-  const example = t("Should I move for a new job if my partner stays and rent doubles?",
-    "Стоит ли переехать ради работы, если муж остаётся, а расходы на аренду удвоятся?");
+  const example = t("Should I move for a new job now or in six months if my partner stays and rent doubles?",
+    "Переехать ради работы сейчас или через полгода, если муж остаётся, а расходы на аренду удвоятся?");
   const showExchanges = overview || report.allExchanges || houses.length > 0;
   return <div data-method={report.method}>
     <p>{t("D1 and its saved divisions. Leave blank for all results or filter by topic, planet or house. The question stays here.",
@@ -54,12 +55,13 @@ function QuestionReport({ result, locale }: Props) {
     </button>
     <div aria-live="polite">
       {topics.length > 0 && <p><strong>{topics.map(k => labels[k]).join(" · ")}</strong></p>}
-      {!overview && !showExchanges && !paka && !links.length && !karakas.length && !needsTiming && !report.focus.planets.length && !report.focus.houses.length &&
+      {!overview && !showExchanges && !paka && !links.length && !karakas.length && !needsTiming && !report.pending.length && !report.focus.planets.length && !report.focus.houses.length &&
         <p>{t("No matching D1 tools. Try career, home, money, partner, education or identity.",
           "Нет подходящих правил D1. Попробуй работу, жильё, доход, отношения, учёбу или характер.")}</p>}
-      {needsTiming && <p>{t("Check timing separately in periods and transits. D1 alone does not establish dates.",
-        "Сроки проверь отдельно по дашам и транзитам. По одной D1 датировать событие нельзя.")}</p>}
+      {needsTiming && <p>{t("For timing, confirm the date and time zone below. D1 alone does not establish dates.",
+        "Для сравнения сроков проверь дату и часовой пояс ниже. По одной D1 датировать событие нельзя.")}</p>}
     </div>
+    <TimingPanel result={result} locale={locale} question={report} />
     <StrengthView result={result} focus={report.focus} locale={locale} />
     {paka && <p><strong>{t("Paka Lagna", "Пака-лагна")} · {sign(paka.sign)}</strong><br />
       {sign(d1.rising)} → {name(paka.name)} → {sign(paka.sign)} · {house} {paka.house}</p>}

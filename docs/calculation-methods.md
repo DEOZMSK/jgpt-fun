@@ -32,7 +32,7 @@ aggregate strength. See P.V.R. Narasimha Rao, [tables 7–8](https://www.vedicas
 [section 7.3.5](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=83)
 and [the exchange example](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=143).
 
-`owner-d1-topics-v2` is a local bilingual keyword experiment. It maps work
+`owner-d1-topics-v3` is a local bilingual keyword experiment. It maps work
 to 10/AmK, home to 4, income to 2, partnership to 7/12/DK, education to 4/5
 and self to 1/AK. It selects the associated bhava arudhas, exchanges involving
 selected houses and directed links among distinct rulers. Arudha co-lords and
@@ -43,3 +43,7 @@ forwarded to the public chat or sent to a model. No historical replay changes.
 The [owner strength profile](workshop-strength.md) explains the six planetary
 components, house strengths, aspects, temporal limits, related divisional
 measures and the handling of overlapping evidence.
+
+The [owner timing comparison](timing-comparison.md) applies those roles to two
+30-day windows and the intervening dates. No new dasha school is implied by D9
+or by chara karaka analysis.

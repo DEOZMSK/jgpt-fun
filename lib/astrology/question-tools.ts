@@ -1,8 +1,13 @@
 import type { VargaChart } from "./contracts";
 import { CLASSICAL, d1Links, type Lord } from "./d1-links";
-import { bhavaArudhas, charaKarakas, emptyArudhaSelection, type KARAKA_ROLES } from "./karakas-arudhas";
+import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v2";
+export const QUESTION_METHOD = "owner-d1-topics-v3";
+const pendingSystems = {
+  ashtottari: /ashtot+ari|ашт+от+ар/u,
+  chara: /\bchara[\s-]*dasha|чара[\s-]*даш/u,
+  navamsha: /\bnavam[sś]h?a[\s-]*dasha|навамш[аи][\s-]*даш/u,
+};
 const namedPlanets: Record<Lord, RegExp> = {
   Sun: /\bsun\b|солнц/u, Moon: /\bmoon\b|лун[аеуыой]/u, Mars: /\bmars\b|марс/u,
   Mercury: /\bmercury\b|меркур/u, Jupiter: /\bjupiter\b|юпитер/u,
@@ -13,8 +18,8 @@ type Topic = "work" | "home" | "money" | "partner" | "education" | "self";
 
 // Explicit workshop hypotheses for review. These do not score outcomes or replace the reader's planner.
 const routes: { topic: Topic; match: RegExp; houses: number[]; role?: Role }[] = [
-  { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|run a team|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
-  { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|another country|home|rent\w*|flat|households?|housing)\b|переезд|переех|за границ|жиль|аренд|квартир|недвижим/u, houses: [4] },
+  { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|run a team|head up|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
+  { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|overseas|another country|home|rent\w*|flat|households?|housing)\b|переезд|переех|за границ|жиль|аренд|квартир|недвижим/u, houses: [4] },
   { topic: "money", match: /\b(?:money|financ\w*|income|pay(?:ing|ments?)?|salary|earnings|savings|expenses|rent\w*|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет|(?:^|\P{L})(?:за|вы)?плат(?:ить|ят|им|ит|ишь|ите|ил[аои]?|еж[а-я]*)(?!\p{L})/u, houses: [2] },
   { topic: "partner", match: /\b(?:marriage|marry|spouse|husband|wife|partner|relationships?|wedding)\b|брак|супруг|отношени|партн[её]р|замуж|женить|(?:^|\P{L})(?:муж[ауе]?|жен[аыеу])(?:$|\P{L})/u, houses: [7, 12], role: "DK" },
   { topic: "education", match: /\b(?:education|stud(?:y|ies|ying)|school|university|college|learn\w*)\b|уч[её]б|учиться|образован|обучен|университет/u, houses: [4, 5] },
@@ -36,6 +41,12 @@ export function questionTools(chart: VargaChart, question: string) {
   if (/\bak\b|atmakaraka|атмакарак/u.test(q)) roles.add("AK");
   if (/\bamk\b|amatyakaraka|аматьякарак/u.test(q)) roles.add("AmK");
   if (/\bdk\b|darakaraka|даракарак/u.test(q)) roles.add("DK");
+  if (/\b(?:chara[- ]?)?karakas\b|анализ (?:чара[- ]?)?карак|чара[- ]?карак[иаы]/u.test(q)) {
+    for (const role of KARAKA_ROLES) roles.add(role);
+  }
+  if (!selected.size && /\b(?:bhava[- ]?)?arudhas\b|анализ (?:бхава[- ]?)?арудх|бхава[- ]?арудх/u.test(q)) {
+    for (const h of d1.houses) selected.add(h.number);
+  }
 
   const houses = d1.houses.filter(h => selected.has(h.number));
   const rulers = new Set(houses.map(h => h.lord.name));
@@ -67,6 +78,7 @@ export function questionTools(chart: VargaChart, question: string) {
     exchanges: d1.exchanges.filter(({ a, b }) => allExchanges || selected.has(a.house) || selected.has(b.house)),
     links: d1.links.filter(({ from, to }) => allPairs || (rulers.has(from) && rulers.has(to))),
     allExchanges, allPairs,
-    needsTiming: /\b(?:when|now|timing|period|transit\w*|dasha\w*|next|20\d\d)\b|когда|сейчас|период|транзит|даш[аиу]/u.test(q),
+    pending: (Object.keys(pendingSystems) as (keyof typeof pendingSystems)[]).filter(k => pendingSystems[k].test(q)),
+    needsTiming: /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q),
   };
 }
