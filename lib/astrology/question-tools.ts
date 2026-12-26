@@ -1,10 +1,11 @@
 import type { VargaChart } from "./contracts";
 import { CLASSICAL, d1Links, type Lord } from "./d1-links";
+import { transitHouse } from "./transit-contract";
 import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v4";
+export const QUESTION_METHOD = "owner-d1-topics-v5";
+const ashtottariName = /\ba(?:sh|s|ṣ)(?:t+|ṭ)ot+ar[iī](?!\p{L})|ашт+от+ар/iu;
 const pendingSystems = {
-  ashtottari: /ashtot+ari|ашт+от+ар/u,
   chara: /\bchara[\s-]*dasha|чара[\s-]*даш/u,
   navamsha: /\bnavam[sś]h?a[\s-]*dasha|навамш[аи][\s-]*даш/u,
 };
@@ -74,12 +75,14 @@ export function questionTools(chart: VargaChart, question: string) {
   };
   return {
     method: QUESTION_METHOD, d1, topics: topics.map(r => r.topic), houses, arudhas, karakas, focus,
+    natalHouses: chart.planets.map(p => ({ name: p.name, house: transitHouse(p.sign, d1.rising) })),
     paka: paka ? d1.paka : null,
     exchanges: d1.exchanges.filter(({ a, b }) => allExchanges || selected.has(a.house) || selected.has(b.house)),
     links: d1.links.filter(({ from, to }) => allPairs || (rulers.has(from) && rulers.has(to))),
     allExchanges, allPairs,
     pending: (Object.keys(pendingSystems) as (keyof typeof pendingSystems)[]).filter(k => pendingSystems[k].test(q)),
-    needsTiming: /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q)
+    asksAshtottari: ashtottariName.test(q),
+    needsTiming: ashtottariName.test(q) || /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q)
       || /\b(?:(?:tara|chandra)[ -]?bala|nava[ -]?tara)|(?:тара|чандра)[ -]?бал|нава[ -]?тар/u.test(q),
   };
 }

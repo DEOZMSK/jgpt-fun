@@ -71,7 +71,8 @@ export function LunarReading({ row, locale }: { row: LunarSegment; locale: Astro
 function Periods({ w, utc, locale }: { w: TimingWindow; utc: string; locale: AstrologyLocale }) {
   const { t, name } = copy(locale);
   return w.periods.map(p => <small key={p.system}>
-    {p.system === "vimshottari" ? t("Vimshottari", "Вимшоттари") : t("Yogini", "Йогини")} · {" "}
+    {p.system === "ashtottari" ? t("Ashtottari","Аштоттари") :
+      p.system === "vimshottari" ? t("Vimshottari", "Вимшоттари") : t("Yogini", "Йогини")} · {" "}
     {activeAt(p.segments ?? [], utc)?.path.map(b => name(b.lord)).join(" / ") ?? t("unavailable", "нет данных")}
   </small>);
 }

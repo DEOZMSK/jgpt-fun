@@ -11,6 +11,7 @@ import { ANALYSIS_TOOLS, FORECAST_TOOLS, VARGA_CATALOG, type ChartPanel } from "
 import { AstrologyChart, PLANET_SHORT, degreeLabel } from "./AstrologyChart";
 import { ChartFactsTable } from "./ChartFactsTable";
 import { DashaBasisDetails } from "./CalculationProfiles";
+import { AshtottariView } from "./AshtottariView";
 import { ToolMenu } from "./ToolMenu";
 import { BirthPanchangaView } from "./BirthPanchangaView";
 import { RashiOverlays } from "./RashiOverlays";
@@ -38,19 +39,28 @@ function PeriodRow({ period, locale, expanded, act, offsetMinutes }: { period: D
 
 export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepareChart }: Props) {
   const [dashaTimeMode, setDashaTimeMode] = useState<"birth" | "utc">("birth");
+  // Keep the research view out of archived v6 selections and browser storage.
+  const [researchId, setResearchId] = useState<string | null>(null);
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
   const n = (name: string) => astrologyName(name, locale);
   const result = calculation?.kind === "astrology" ? calculation.result : null;
   const current = result && "dashas" in result ? result : null;
   const panel = ["transits", "navamsha-dasha", "chara-dasha"].includes(data.ui.workbench.panel) ? "panchanga" : data.ui.workbench.panel;
   const system = current ? data.ui.dashaSystem : "vimshottari";
-  const select = (value: ChartPanel) => act({ type: "select-panel", panel: value });
+  const showAshtottari = panel === "periods" && !!result && researchId !== null && researchId === calculation?.id;
+  const select = (value: ChartPanel) => { setResearchId(null); act({ type: "select-panel", panel: value }); };
   const pending = (title: string) => <section className={styles.pendingTool}><h3>{title}</h3><p>{t("Calculation not connected yet.", "Расчёт пока не подключён.")}</p></section>;
   const empty = <div className={styles.emptyChart}>{t("Select or calculate a chart", "Выбери или рассчитай карту")}</div>;
   const draw = (chart: VargaChart | undefined, varga: Varga, referenceSign?: number) => chart ? <AstrologyChart chart={chart} varga={varga} southern={data.ui.southern} locale={locale} referenceSign={referenceSign} physical={result?.planets} /> : empty;
   const chartTile = (title: string, chart: VargaChart | undefined, varga: Varga = "D1", referenceSign?: number) => <section key={title} className={styles.chartTile}><h3>{title}</h3>{draw(chart, varga, referenceSign)}</section>;
-  const chooseSystem = (value: "vimshottari" | "yogini") => {
+  const chooseSystem = (value: "vimshottari" | "yogini" | "ashtottari") => {
     if (!result) { if (onPrepareChart) onPrepareChart(); else select("periods"); return; }
+    if (value === "ashtottari") {
+      setResearchId(calculation?.id ?? null);
+      act({ type: "select-panel", panel: "periods" });
+      return;
+    }
+    setResearchId(null);
     act({ type: "select-dasha-system", system: value });
   };
   const needsNatal = !["month-panchanga", "year-transits", "lunar-forecast"].includes(panel);
@@ -82,8 +92,9 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
       <ToolMenu label={t("Analysis", "Анализ")} active={ANALYSIS_TOOLS.some(x => x.panel === panel)}>{ANALYSIS_TOOLS.map(x => <button type="button" key={x.panel} onClick={() => select(x.panel)}>{x[locale]}</button>)}</ToolMenu>
       <button type="button" aria-pressed={panel === "vargas"} onClick={() => select("vargas")}>{t("Divisional charts", "Дробные карты")}</button>
       <button type="button" aria-pressed={panel === "ashtakavarga"} onClick={() => select("ashtakavarga")}>{t("Ashtakavarga", "Аштакаварга")}</button>
-      <button type="button" aria-pressed={panel === "periods" && system === "vimshottari"} onClick={() => chooseSystem("vimshottari")}>{t("Vimshottari Dasha", "Вимшоттари Даша")}</button>
-      <button type="button" aria-pressed={panel === "periods" && system === "yogini"} onClick={() => chooseSystem("yogini")}>{t("Yogini Dasha", "Йогини Даша")}</button>
+      <button type="button" aria-pressed={panel === "periods" && !showAshtottari && system === "vimshottari"} onClick={() => chooseSystem("vimshottari")}>{t("Vimshottari Dasha", "Вимшоттари Даша")}</button>
+      <button type="button" aria-pressed={panel === "periods" && !showAshtottari && system === "yogini"} onClick={() => chooseSystem("yogini")}>{t("Yogini Dasha", "Йогини Даша")}</button>
+      <button type="button" aria-pressed={showAshtottari} onClick={() => chooseSystem("ashtottari")}>{t("Ashtottari Dasha", "Аштоттари-даша")}</button>
     </nav>
     <div className={styles.referenceContent} data-workspace-target={panel === "periods" ? "periods" : panel === "vargas" ? "varga" : undefined} tabIndex={-1}>
       {!result && needsNatal ? <section className={styles.pendingTool} role="status">
@@ -115,7 +126,8 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
         {chartTile(t("Dashamsha (D10)", "Дашамша (D10)"), result?.charts.D10, "D10")}
         <PlanetChakras result={result} locale={locale} />
       </div><details className={styles.details}><summary>{t("Birth panchanga", "Панчанга рождения")}</summary>{result ? <BirthPanchangaView result={result} locale={locale} /> : empty}</details></>}
-      {panel === "periods" && (() => {
+      {showAshtottari && <AshtottariView key={calculation?.id} result={result} locale={locale} />}
+      {panel === "periods" && !showAshtottari && (() => {
         const periods = result ? calculationPeriods(result, system) : [];
         const maha = periods.find(p => periodKey(p) === data.ui.workbench.maha[system]) ?? periods[0];
         const selected = result ? findCalculationPeriod(result, data.ui.expandedPeriods.filter(k => k.startsWith(`${system}:`)).at(-1) ?? "") : null;

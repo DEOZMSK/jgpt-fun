@@ -1,7 +1,8 @@
 import { LEGACY_ASTROLOGY_VERSION, type AstrologyCalculation, type DashaPeriod, type DashaSystem } from "./contracts";
-import { calculationPeriods, DASHA_LEVELS, DASHA_RULES, dashaChildren, dashaRef, periodAt } from "./dasha";
+import { calculationPeriods, DASHA_LEVELS, DASHA_RULES, dashaChildren, dashaRef } from "./dasha";
 
-export type DashaSegment = { start: string; end: string; path: DashaPeriod[]; changed: number[] };
+type Span = Pick<DashaPeriod, "start" | "end" | "level" | "lord" | "ref">;
+export type DashaSegment<P extends Span = DashaPeriod> = { start: string; end: string; path: P[]; changed: number[] };
 
 const day = 86_400_000;
 function instant(value: string) {
@@ -37,30 +38,33 @@ function roots(result: AstrologyCalculation, system: DashaSystem): readonly Dash
   return periods;
 }
 
-/** Cover [start, end) exactly, or return null. Only segment bounds are clipped.
- * The initial path is a snapshot. Subsequent changes use zero-based period
- * identities, so simultaneous parent and child changes yield one transition. */
 export function dashaInterval(result: AstrologyCalculation, system: DashaSystem, start: string, end: string): DashaSegment[] | null {
-  const from = instant(start), to = instant(end);
-  if (!result?.birth || (system !== "vimshottari" && system !== "yogini") ||
-      !(from >= instant(result.birth.utc) && from < to) || to - from > 370 * day) return null;
+  if (!result?.birth || (system !== "vimshottari" && system !== "yogini")) return null;
   const periods = roots(result, system);
   if (!periods) return null;
+  const normalized = periods.map(p => ({ ...p, system, ref: dashaRef(p, system) }));
+  return walkPeriods<DashaPeriod>(result.birth.utc, start, end, normalized, p => dashaChildren(p, system));
+}
 
-  const segments: DashaSegment[] = [];
+/** Traverse validated roots without changing the saved period format or selecting
+ * a default system. Clip segment bounds only. Changes at one instant share a row. */
+export function walkPeriods<P extends Span>(birth: string, start: string, end: string, periods: readonly P[],
+  children: (p: P) => readonly P[]): DashaSegment<P>[] | null {
+  const from = instant(start), to = instant(end);
+  if (!(from >= instant(birth) && from < to) || to - from > 370 * day) return null;
+  const segments: DashaSegment<P>[] = [];
   let at = from;
   while (at < to) {
     const cursor = new Date(at).toISOString();
-    const path: DashaPeriod[] = [], changed: number[] = [];
+    const path: P[] = [], changed: number[] = [];
     const previous = segments.at(-1);
     let level = periods;
     for (let i = 0; i < DASHA_LEVELS.length; i++) {
-      const p = periodAt(level, cursor);
-      if (!p) return null;
-      const ref = dashaRef(p, system);
-      path.push({ ...p, system, ref });
-      if (previous && previous.path[i].ref !== ref) changed.push(i);
-      if (i + 1 < DASHA_LEVELS.length) level = dashaChildren(p, system);
+      const p = level.find(item => Date.parse(item.start) <= at && at < Date.parse(item.end));
+      if (!p?.ref || p.level !== i) return null;
+      path.push(p);
+      if (previous && previous.path[i].ref !== p.ref) changed.push(i);
+      if (i + 1 < DASHA_LEVELS.length) level = children(p);
     }
     const next = Math.min(to, Date.parse(path[path.length - 1].end));
     if (!(next > at)) return null;

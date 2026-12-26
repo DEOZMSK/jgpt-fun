@@ -1,6 +1,6 @@
 # Two relocation windows in the owner workshop
 
-The profile `two-30-day-windows-six-months-v1` is read-only. Select a saved chart, then **Position readings → Planet and house strength → Compare dates**. The control starts on today's date in the event zone (initially Etc/UTC). Choose a city or enter the IANA zone directly. Editing a date pins it across zone changes. It does not parse a local date from a question or assume the birthplace is the destination.
+The profile `two-30-day-windows-six-months-v2` is read-only. Select a saved chart, then **Position readings → Planet and house strength → Compare dates**. The control starts on today's date in the event zone (initially Etc/UTC). Choose a city or enter the IANA zone directly. Editing a date pins it across zone changes. It does not parse a local date from a question or assume the birthplace is the destination.
 
 ## Coverage
 
@@ -8,7 +8,8 @@ The profile `two-30-day-windows-six-months-v1` is read-only. Select a saved char
 - The existing owner endpoint supplies complete UTC annual timelines for one or two consecutive years. Only the year, node mode and constant UTC zone are needed for each annual request. Validate the matching settings, event sequence, year bounds and continuity across the seam. A failed year invalidates the comparison. No defaulting to the first year and no top-N truncation.
 - Each range shows the nine initial signs and motion directions. Each ingress or station has the annual source reference, UTC instant, sign, house from natal D1 Lagna and house from the natal Moon. Preserve retrograde re-entry. The engine's event types are sign changes and stations, not all exact-degree aspects. Node modes belong to each saved chart. Paired node events must not be counted as independent evidence.
 - Walk the saved Vimshottari and Yogini timelines independently. Use the existing dasha conventions, original period references and all four nested levels. An absent, inconsistent or insufficient timeline gives an unavailable system, never a zero-change result or a substituted system. A segment starts on the first instant of a new path. Simultaneous changes share one row. Counts per level measure changes in period identity, including resets on a parent boundary. They are not additive. A clipped continuation on the next window is not a change. At an exact split the transition belongs to the right side.
-- `owner-d1-topics-v4` retains v2 house and ruler selection. The local selector also recognizes collective arudha and karaka requests, lunar timing terms and three pending systems. One event can match a selected house, its ruler, an unambiguous chara karaka or a named planet. Keep it once with all explanations. The optional filter only changes the display. This is an inspection aid, not a best-date score.
+- [Conditional Ashtottari](ashtottari.md) adds a third timeline only after the natal Rahu check. The owner sees the decision even on excluded charts. The event clock, lunar rows and period table use the same intervals. A repeated period lord is shown once with all its levels, natal house and links to the question.
+- `owner-d1-topics-v5` retains v2 house and ruler selection. The local selector also recognizes collective arudha and karaka requests, lunar timing terms, Ashtottari and two pending systems. One event can match a selected house, its ruler, an unambiguous chara karaka or a named planet. Keep it once with all explanations. The optional filter only changes the display. This is an inspection aid, not a best-date score.
 
 ## Local moments and lunar rules
 
@@ -36,6 +37,6 @@ The original UTC range contains 209 star changes and 14 phase changes. The merge
 
 ## Status
 
-The owner can review bhava and graha arudhas and the eight chara karakas. Ashtottari, Chara Dasha and Navamsha Dasha are pending distinct method profiles. A D9 chart is not a Navamsha Dasha timeline. Do not treat chara karakas as a Chara Dasha calculation. Each new system needs a convention, applicability rule, independent reference examples, boundary tests and an explicit unavailable state.
+The owner can review bhava and graha arudhas and the eight chara karakas. Chara Dasha and Navamsha Dasha are pending distinct method profiles. A D9 chart is not a Navamsha Dasha timeline. Do not treat chara karakas as a Chara Dasha calculation. Each new system needs a convention, applicability rule, independent reference examples, boundary tests and an explicit unavailable state.
 
 No owner question, new timing report or synthetic result is written to customer chat or storage. Existing chart versions and archived answers are unchanged. Model use requires separate evidence validation.

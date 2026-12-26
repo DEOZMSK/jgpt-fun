@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { calculateAstrology } from "./astrology/engine-core";
 import { calculateYearTransits } from "./astrology/year-transit-core";
 import { questionTools } from "./astrology/question-tools";
-import { changeCounts, compareTiming, eventLinks, loadTiming, segmentSlice, timingPlan, TimingError } from "./astrology/timing-comparison";
+import { changeCounts, compareTiming, eventLinks, loadTiming, periodLinks, segmentSlice, timingPlan, TimingError } from "./astrology/timing-comparison";
 import { calculationPeriods, dashaChildren, periodAt } from "./astrology/dasha";
+import { ashtottariChildren, type AshtottariPeriod } from "./astrology/ashtottari";
 import { DateTime } from "luxon";
 import { activeAt, chandraBala, eventInstants, lunarComparison, lunarOverlap, navaTara, navaTaraTable } from "./astrology/lunar-bala";
 import { calculateLunarTrack } from "./astrology/lunar-track-core";
@@ -28,9 +29,16 @@ const relocation = "Меня зовут руководить командой з
 for (const { result, years, counts, changes, split } of fixtures) {
   test(result.birth.timezone + ": both windows and the gap preserve every change and station", () => {
     const before = structuredClone(result);
-    const { windows } = compareTiming(result, start, utc, years);
+    const { windows, ashtottari } = compareTiming(result, start, utc, years);
     assert.deepEqual(windows.map(w => w.transits.length), counts);
-    assert.deepEqual(windows.map(w => w.periods.map(p => changeCounts(p.segments!))), changes);
+    assert.deepEqual(windows.map(w => w.periods.slice(0,2).map(p => changeCounts(p.segments!))), changes);
+    if (result.birth.timezone === "Asia/Kolkata") {
+      assert.equal(ashtottari.status,"applicable");
+      assert.deepEqual(windows.map(w => changeCounts(w.periods[2].segments!)),[[0,0,0,1],[0,0,1,8],[0,0,0,1]]);
+    } else {
+      assert.equal(ashtottari.status,"excluded");
+      assert.ok(windows.every(w=>w.periods.length===2));
+    }
     const startEvents = windows[0].transits.filter(t => t.at.utc.startsWith("2026"));
     assert.equal(startEvents.length, split);
     const all = windows.flatMap(w => w.transits);
@@ -44,14 +52,23 @@ for (const { result, years, counts, changes, split } of fixtures) {
     for (const w of windows) {
       assert.equal(w.opening.length, 9);
       for (const {system, segments} of w.periods) {
-        const periods = calculationPeriods(result, system);
         assert.equal(segments![0].start, w.start);
         assert.equal(segments!.at(-1)!.end, w.end);
         for (const e of w.transits) {
           const active = segments!.filter(s => s.start <= e.at.utc && s.end > e.at.utc);
           assert.equal(active.length, 1);
-          const major = periodAt(periods, e.at.utc)!;
-          assert.equal(active[0].path[1].ref, periodAt(dashaChildren(major, system), e.at.utc)!.ref);
+          if (system === "ashtottari") {
+            assert.equal(ashtottari.status,"applicable");
+            let level: readonly AshtottariPeriod[] = ashtottari.periods;
+            for (const item of active[0].path) {
+              const p: AshtottariPeriod = activeAt(level, e.at.utc)!;
+              assert.deepEqual(item, p);
+              level = ashtottariChildren(p);
+            }
+          } else {
+            const major = periodAt(calculationPeriods(result, system), e.at.utc)!;
+            assert.equal(active[0].path[1].ref, periodAt(dashaChildren(major, system), e.at.utc)!.ref);
+          }
         }
       }
     }
@@ -74,11 +91,30 @@ test("The same Mars event contacts different natal houses. Mercury is one link w
   assert.deepEqual(maps[1].mercury.touched,[7]);
 });
 
+test("The Delhi relocation uses one D1 link per Ashtottari lord, including repeated Venus and AmK Rahu", () => {
+  const { result, years } = fixtures[1];
+  const { windows } = compareTiming(result,start,result.birth.timezone,years);
+  const question = questionTools(result.charts.D1,relocation)!;
+  const [first,later] = [0,2].map(i => periodLinks(windows[i].periods[2].segments![0].path, question));
+  const rahu = first.find(p => p.name === "Rahu")!;
+  assert.deepEqual([rahu.house,rahu.touched,rahu.roles,rahu.levels],[10,[10],["AmK"],[3]]);
+  assert.deepEqual(first.find(p => p.name === "Jupiter")!.rules,[4]);
+  assert.equal(later.filter(p => p.name === "Venus").length,1);
+  const venus = later.find(p => p.name === "Venus")!;
+  assert.deepEqual([venus.house,venus.levels,venus.relevant],[8,[2,3],false]);
+  assert.equal(later.some(p=>p.name==="Rahu"),false);
+});
+
 test("Owner routing distinguishes implemented analyses, D9 and planned period systems", () => {
   const chart = fixtures[1].result.charts.D1;
   const pick = (s:string) => questionTools(chart,s)!;
-  assert.deepEqual(pick("Ашттотари даша, Чара-даша, Навамша даша").pending,["ashtottari","chara","navamsha"]);
-  assert.deepEqual(pick("Ashtottari, Chara Dasha and Navamsa Dasha").pending,["ashtottari","chara","navamsha"]);
+  assert.deepEqual(pick("Ашттотари даша, Чара-даша, Навамша даша").pending,["chara","navamsha"]);
+  assert.deepEqual(pick("Ashtottari, Chara Dasha and Navamsa Dasha").pending,["chara","navamsha"]);
+  for (const q of ["Ашттотари","Аштоттари-даша","Ashtottari","Aṣṭottarī"]) {
+    assert.equal(pick(q).asksAshtottari,true);
+    assert.equal(pick(q).needsTiming,true);
+    assert.deepEqual(pick(q).pending,[]);
+  }
   assert.deepEqual(pick("Navamsha D9, чара-караки").pending,[]);
   assert.equal(pick("анализ арудх").arudhas.length,12);
   assert.equal(pick("анализ карак").karakas.length,8);

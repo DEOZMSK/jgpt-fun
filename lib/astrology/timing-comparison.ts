@@ -1,5 +1,6 @@
 import { DateTime, IANAZone } from "luxon";
-import type { AstrologyCalculation, DashaSystem, PlanetName } from "./contracts";
+import type { AstrologyCalculation, DashaPeriod, DashaSystem, PlanetName } from "./contracts";
+import { ashtottari, ashtottariInterval, type AshtottariPeriod } from "./ashtottari";
 import { d1Links } from "./d1-links";
 import { nakshatraAt } from "./jyotish";
 import { dashaInterval, type DashaSegment } from "./dasha-interval";
@@ -9,8 +10,10 @@ import { motionAt, type Motion } from "./transit-events";
 import { validYearTransits } from "./validate-year-transits";
 import { type YearTransitInput, type YearTransitResult } from "./year-transit-contract";
 
-export const TIMING_METHOD = "two-30-day-windows-six-months-v1";
+export const TIMING_METHOD = "two-30-day-windows-six-months-v2";
 export const SYSTEMS = ["vimshottari", "yogini"] as const;
+export type TimingSystem = DashaSystem | "ashtottari";
+type TimingSegment = DashaSegment<DashaPeriod | AshtottariPeriod>;
 export class TimingError extends Error {
   constructor(readonly code: "zone" | "date" | "boundary" | "years" | "chart" | "coverage") { super(code); }
 }
@@ -70,14 +73,14 @@ function annualSequence(requests: YearTransitInput[], years: YearTransitResult[]
 
 // Retain changes exactly at a split in the window to its right. A clipped
 // continuation is an opening snapshot, never another transition.
-export function segmentSlice(full: DashaSegment[], { start, end }: Bounds) {
+export function segmentSlice(full: TimingSegment[], { start, end }: Bounds) {
   return full.filter(s => s.start < end && s.end > start).map(s => ({
     ...s, start: s.start < start ? start : s.start, end: s.end > end ? end : s.end,
     changed: s.start < start ? [] : s.changed,
   }));
 }
 
-export function changeCounts(rows: DashaSegment[]) {
+export function changeCounts(rows: TimingSegment[]) {
   return [0, 1, 2, 3].map(level => rows.filter(s => s.changed.includes(level)).length);
 }
 
@@ -90,23 +93,25 @@ export function compareTiming(result: AstrologyCalculation, date: string, zone: 
   const natalMoon = natal.planets.find(p => p.name === "Moon")!;
   const moon = natalMoon.sign;
   const events = annualSequence(plan.requests, years);
-  function systems(system: DashaSystem) {
-    const rows = dashaInterval(result, system, plan.start, plan.end);
+  const conditional = ashtottari(result);
+  const selected: TimingSystem[] = [...SYSTEMS];
+  if (conditional.status === "applicable") selected.push("ashtottari");
+  const timelines = selected.map(system => {
+    const rows = system === "ashtottari" ? ashtottariInterval(conditional, plan.start, plan.end)
+      : dashaInterval(result, system, plan.start, plan.end);
     // The engine returns a snapshot at the left edge. Include a real
     // period starting at that exact instant, not a clipped continuation.
     if (rows?.length && plan.start > result.birth.utc) {
       rows[0].changed = rows[0].path.flatMap((p, i) => p.start === plan.start ? [i] : []);
     }
-    return rows;
-  }
-  const full = { vimshottari: systems("vimshottari"), yogini: systems("yogini") };
+    const method = system === "ashtottari" ? conditional.method : "dashas" in result ? result.dashas[system]?.method : undefined;
+    return { system, method, rows };
+  });
   const house = (sign: number) => ({ fromLagna: transitHouse(sign, links.rising), fromMoon: transitHouse(sign, moon) });
   const windows = plan.windows.map(bounds => {
-    const periods = SYSTEMS.map(system => {
-      const rows = full[system];
-      return { system, method: "dashas" in result ? result.dashas[system]?.method : undefined,
-        segments: rows && segmentSlice(rows, bounds) };
-    });
+    const periods = timelines.map(({ system, method, rows }) => ({
+      system, method, segments: rows && segmentSlice(rows, bounds),
+    }));
     const opening = years[0].initial.map(p => {
       const last = events.findLast(e => e.planet === p.planet && e.at.utc <= bounds.start);
       const sign = last?.toSign ?? p.sign;
@@ -116,7 +121,7 @@ export function compareTiming(result: AstrologyCalculation, date: string, zone: 
       .map(e => ({ ...e, ...house(e.toSign), previousHouse: house(e.fromSign).fromLagna }));
     return { ...bounds, opening, periods, transits };
   });
-  return { method: TIMING_METHOD, date, zone, nodes: plan.nodes, version: result.version,
+  return { method: TIMING_METHOD, date, zone, nodes: plan.nodes, version: result.version, ashtottari: conditional,
     natalMoon: { sign: moon, nakshatra: nakshatraAt(natalMoon.longitude).index },
     transitMethod: years[0].method, engine: years[0].engineVersion, windows };
 }
@@ -126,13 +131,23 @@ export type TimingWindow = TimingComparison["windows"][number];
 export type TimingQuestion = NonNullable<ReturnType<typeof questionTools>>;
 
 // One event, potentially several explanations. Never turn links into votes.
-export function eventLinks(e: TimingWindow["transits"][number], question: TimingQuestion) {
+export function eventLinks(e: { planet: PlanetName; fromLagna: number; previousHouse?: number }, question: TimingQuestion) {
   const touched = question.houses.filter(h => h.number === e.fromLagna || h.number === e.previousHouse);
   const rules = question.houses.filter(h => h.lord.name === e.planet);
   const roles = question.karakas.filter(k => k.status === "assigned" && k.planets[0].name === e.planet);
   const named = question.focus.named.some(n => n === e.planet);
   return { touched: touched.map(h => h.number), rules: rules.map(h => h.number), roles: roles.map(k => k.role),
     named, relevant: named || !!(touched.length || rules.length || roles.length) };
+}
+
+/** A repeated lord has one natal position, regardless of how many levels it rules. */
+export function periodLinks(path: TimingSegment["path"], question: TimingQuestion) {
+  return [...new Set(path.map(p => p.lord))].flatMap(lord => {
+    const natal = question.natalHouses.find(p => p.name === lord);
+    if (!natal) return [];
+    const links = eventLinks({planet:natal.name,fromLagna:natal.house}, question);
+    return [{ ...natal, ...links, levels: path.filter(p => p.lord === lord).map(p => p.level + 1) }];
+  });
 }
 
 export async function loadTiming(result: AstrologyCalculation, date: string, zone: string,
