@@ -5,7 +5,7 @@ import { VARGAS } from "./astrology/contracts";
 import { birthCalculationIssue, discardBirthDraft, saveBirthChart } from "./local-workspace/birth-flow";
 import {
   localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
-  localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, WorkspaceController,
+  localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, WorkspaceController,
 } from "./local-workspace/controller";
 import { decodeWorkspace, emptyDraft, emptyWorkspace, hasUnsavedProfile, isOutdated, sampleDraft, WorkspaceError, type WorkspaceData } from "./local-workspace/model";
 
@@ -26,15 +26,24 @@ test("every workshop calculation keeps the same-origin session and handles a sig
     new Response(null, { status: 404 }));
   const signal = new AbortController().signal;
   for (const transport of [localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
-    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport]) {
+    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport]) {
     await assert.rejects(transport({} as never, signal), { code: "workshop_sign_in_required" });
   }
-  assert.equal(request.mock.calls.length, 6);
+  assert.equal(request.mock.calls.length, 7);
   for (const { arguments: [url, options] } of request.mock.calls) {
     assert.equal(url, "/api/astrology/calculate");
     assert.equal(options?.credentials, "same-origin");
     assert.equal(options?.redirect, "error");
   }
+});
+
+test("lunar timing sends UTC bounds only, even if a caller supplies extra data", async (t) => {
+  const request = t.mock.method(globalThis, "fetch", async (_url: string, _init?: RequestInit) =>
+    Response.json({track: {}}));
+  const bounds = {start:"2026-12-26T00:00:00.000Z", end:"2027-07-26T00:00:00.000Z"};
+  const extra = {...bounds, place:"Synthetic", question:"Example", operation:"transit"};
+  await localLunarTransport(extra,new AbortController().signal);
+  assert.deepEqual(JSON.parse(String(request.mock.calls[0].arguments[1]?.body)),{operation:"lunar-track",...bounds});
 });
 
 test("new chart preflight rejects unknown or approximate accuracy before saving any profile", async () => {

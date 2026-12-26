@@ -1,6 +1,7 @@
 import { DateTime, IANAZone } from "luxon";
 import type { AstrologyCalculation, DashaSystem, PlanetName } from "./contracts";
 import { d1Links } from "./d1-links";
+import { nakshatraAt } from "./jyotish";
 import { dashaInterval, type DashaSegment } from "./dasha-interval";
 import type { questionTools } from "./question-tools";
 import { transitHouse } from "./transit-contract";
@@ -86,7 +87,8 @@ export function compareTiming(result: AstrologyCalculation, date: string, zone: 
   const links = natal && d1Links(natal);
   if (!links || result.ascendant !== natal.ascendant || natal.planets.some(p =>
     !result.planets.some(q => p.name === q.name && p.longitude === q.longitude && p.sign === q.sign))) throw new TimingError("chart");
-  const moon = natal.planets.find(p => p.name === "Moon")!.sign;
+  const natalMoon = natal.planets.find(p => p.name === "Moon")!;
+  const moon = natalMoon.sign;
   const events = annualSequence(plan.requests, years);
   function systems(system: DashaSystem) {
     const rows = dashaInterval(result, system, plan.start, plan.end);
@@ -115,6 +117,7 @@ export function compareTiming(result: AstrologyCalculation, date: string, zone: 
     return { ...bounds, opening, periods, transits };
   });
   return { method: TIMING_METHOD, date, zone, nodes: plan.nodes, version: result.version,
+    natalMoon: { sign: moon, nakshatra: nakshatraAt(natalMoon.longitude).index },
     transitMethod: years[0].method, engine: years[0].engineVersion, windows };
 }
 

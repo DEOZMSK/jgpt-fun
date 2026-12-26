@@ -5,6 +5,11 @@ import { calculateYearTransits } from "./astrology/year-transit-core";
 import { questionTools } from "./astrology/question-tools";
 import { changeCounts, compareTiming, eventLinks, loadTiming, segmentSlice, timingPlan, TimingError } from "./astrology/timing-comparison";
 import { calculationPeriods, dashaChildren, periodAt } from "./astrology/dasha";
+import { DateTime } from "luxon";
+import { activeAt, chandraBala, eventInstants, lunarComparison, lunarOverlap, navaTara, navaTaraTable } from "./astrology/lunar-bala";
+import { calculateLunarTrack } from "./astrology/lunar-track-core";
+import { utcToJulianDays } from "./astrology/panchanga-core";
+import { lahiriMotion } from "./astrology/positions-core";
 
 const utc = "Etc/UTC", start = "2026-12-26";
 const cases = [
@@ -78,6 +83,9 @@ test("Owner routing distinguishes implemented analyses, D9 and planned period sy
   assert.equal(pick("анализ арудх").arudhas.length,12);
   assert.equal(pick("анализ карак").karakas.length,8);
   assert.equal(pick("переезд через полгода").needsTiming,true);
+  for (const q of ["Nava Tara","Чандра-бала","Тара-бала","нава-тара-чакра","Tarabala","Chandra Bala"]) {
+    assert.equal(pick(q).needsTiming, true);
+  }
   assert.deepEqual(pick("They want me to head up our new office overseas. My wife and I would be paying rent in two places.").topics,
     ["work", "home", "money", "partner"]);
   assert.deepEqual(pick("career").houses.map(h=>h.number),[10]);
@@ -121,7 +129,7 @@ test("Incomplete or mixed inputs are never reported as a quiet period", () => {
   }
 });
 
-test("Only node mode, UTC zone and year leave the browser. Aborting stops subsequent requests",async()=>{
+test("The annual transport sends only node mode, UTC zone and year. Aborting stops subsequent requests",async()=>{
   const {result,years} = fixtures[0];
   const calls:unknown[]=[];
   await loadTiming(result,start,utc,async input=>{ calls.push(input); return years[calls.length-1]; },new AbortController().signal);
@@ -130,4 +138,119 @@ test("Only node mode, UTC zone and year leave the browser. Aborting stops subseq
   let i=0;
   await assert.rejects(loadTiming(result,start,utc,async()=>{ abort.abort();return years[i++]; },abort.signal),{name:"AbortError"});
   assert.equal(i,1);
+});
+
+test("Nava Tara covers 27 distinct stars once, with inclusive wraparound in each of three cycles", () => {
+  assert.deepEqual(navaTara(26, 0), { number: 2, count: 2, cycle: 1, supported: true });
+  assert.deepEqual(navaTara(18, 23), { number: 6, count: 6, cycle: 1, supported: true });
+  for (let natal = 0; natal < 27; natal++) {
+    const table = navaTaraTable(natal);
+    assert.equal(new Set(table.flatMap(r => r.stars)).size, 27);
+    assert.deepEqual(table.filter(r => r.supported).map(r => r.number), [2,4,6,8,9]);
+    for (const r of table) for (const [i, star] of r.stars.entries()) {
+      assert.deepEqual(navaTara(natal,star), {
+        number: r.number, count: r.number + i * 9, cycle: i + 1, supported: r.supported,
+      });
+    }
+  }
+  assert.throws(() => navaTara(0,27));
+  assert.throws(() => navaTara(-1,0));
+});
+
+test("Chandra Bala separates the phase variant from the six base signs for every natal Moon", () => {
+  for (let natal = 0; natal < 12; natal++) for (const phase of [0,1]) {
+    const all = Array.from({length:12}, (_, i) => chandraBala(natal,(natal+i)%12,phase));
+    assert.deepEqual(all.filter(c => c.base).map(c => c.house),[1,3,6,7,10,11]);
+    assert.deepEqual(all.filter(c => c.phaseOnly).map(c => c.house),phase ? [4,8,12] : [2,5,9]);
+    assert.ok(all.every(c => !(c.base && c.phaseOnly)));
+  }
+  assert.throws(() => chandraBala(12,0,0));
+  assert.throws(() => chandraBala(0,0,2));
+});
+
+test("local civil events preserve offsets, both occurrences of a fold, and never normalize a missing time", () => {
+  assert.deepEqual(eventInstants("2027-04-04","02:30","Australia/Sydney"),
+    ["2027-04-03T15:30:00.000Z","2027-04-03T16:30:00.000Z"]);
+  assert.deepEqual(eventInstants("2027-10-03","02:30","Australia/Sydney"),[]);
+  assert.deepEqual(eventInstants("2011-12-30","12:00","Pacific/Apia"),[]);
+  assert.deepEqual(eventInstants("2027-06-26","12:52:29","Asia/Kolkata"),
+    eventInstants("2027-06-26","17:22:29","Australia/Sydney"));
+  for (const [date,time,zone] of [["2027-02-29","01:00",utc],[start,"24:00",utc],[start,"","Asia/Kolkata"],
+    [start,"12:00",""],[start,"12:00","Invalid/Zone"]]) assert.deepEqual(eventInstants(date,time,zone),[]);
+});
+
+const reference = calculateLunarTrack({ start: "2026-12-26T00:00:00.000Z", end: "2027-07-26T00:00:00.000Z" });
+for (const [i,{result,years}] of fixtures.entries()) {
+  test(result.birth.timezone + ": one lunar state per transit, dasha boundary and instant across the full UTC range", () => {
+    const timing = compareTiming(result,start,utc,years);
+    const before = structuredClone(timing);
+    const analysis = lunarComparison(timing,reference);
+    assert.deepEqual(analysis.natal, i ? {sign:7,nakshatra:16} : {sign:3,nakshatra:8});
+    assert.deepEqual(analysis.windows.map(r => r.length),[42,210,43]);
+    for (const [j,w] of timing.windows.entries()) {
+      const rows = analysis.windows[j];
+      assert.equal(rows[0].start,w.start);
+      assert.equal(rows.at(-1)!.end,w.end);
+      assert.equal(activeAt(rows,w.end),undefined);
+      let cursor = w.start;
+      for (const r of rows) {
+        assert.equal(r.start,cursor);
+        assert.equal(activeAt(rows,r.start),r);
+        assert.ok(r.end > r.start);
+        const middle = DateTime.fromMillis(Math.floor((Date.parse(r.start)+Date.parse(r.end))/2),{zone:utc});
+        const tt = utcToJulianDays(middle)[0];
+        const moon = lahiriMotion(tt,"Moon",result.birth.nodes).longitude;
+        const sun = lahiriMotion(tt,"Sun",result.birth.nodes).longitude;
+        assert.equal(r.sign,Math.floor(moon/30));
+        assert.equal(r.star,Math.floor(moon*27/360));
+        assert.equal(r.paksha,(moon-sun+360)%360 < 180 ? 0 : 1);
+        cursor = r.end;
+      }
+      for (const e of w.transits) {
+        const row = activeAt(rows,e.at.utc)!;
+        assert.ok(row);
+        if (e.planet === "Moon") {
+          assert.equal(row.sign,e.toSign);
+          assert.equal(row.start,e.at.utc);
+          assert.equal(row.chandra.house,e.fromMoon);
+        }
+      }
+      for (const p of w.periods) for (const s of p.segments!) assert.ok(activeAt(rows,s.start));
+    }
+    assert.deepEqual(before,timing);
+  });
+
+  test(result.birth.timezone + ": local relocation windows and the June ingress distinguish the natal Moons", () => {
+    const zone = result.birth.timezone;
+    const timing = compareTiming(result,start,zone,years);
+    const track = calculateLunarTrack({start:timing.windows[0].start,end:timing.windows[2].end});
+    const { windows } = lunarComparison(timing,track);
+    const first = activeAt(windows[0],eventInstants(start,"12:00",zone)[0])!;
+    const later = activeAt(windows[2],eventInstants("2027-06-26","12:00",zone)[0])!;
+    assert.deepEqual([first.star,first.tara.number,first.chandra.house,first.chandra.base],i ? [7,1,9,false] : [7,9,1,true]);
+    assert.deepEqual([later.star,later.tara.number,later.chandra.house,later.chandra.phaseOnly],i ? [24,9,4,true] : [24,8,8,true]);
+    assert.equal(later.end.slice(0,19),"2027-06-26T07:22:29");
+    const after = activeAt(windows[2],later.end)!;
+    assert.equal(after.star,later.star);
+    assert.equal(after.chandra.house,i ? 5 : 9);
+    assert.equal(after.chandra.phaseOnly,false);
+    assert.equal(after.chandra.base,false);
+    assert.deepEqual([0,2].map(k => Math.round(lunarOverlap(windows[k]).coreMs/60000)), i ? [9184,9059] : [12420,10828]);
+    const mercury = timing.windows[2].transits.find(e => e.planet==="Mercury" && e.kind==="station")!;
+    assert.ok(mercury.at.utc.startsWith("2027-07-04"));
+    assert.equal(DateTime.fromISO(mercury.at.utc,{zone}).toISODate(),"2027-07-05");
+    assert.equal(activeAt(windows[2],mercury.at.utc)!.chandra.house,i ? 8 : 12);
+  });
+}
+
+test("never combine a different range, engine or inconsistent Moon with valid timing data",()=>{
+  const {result,years} = fixtures[0];
+  const timing = compareTiming(result,start,utc,years);
+  assert.throws(()=>lunarComparison(timing,{...reference,engineVersion:"different"}));
+  assert.throws(()=>lunarComparison(compareTiming(result,start,"Asia/Kolkata",years),reference));
+  const changed = structuredClone(reference);
+  const i = changed.nakshatra.findIndex(s=>s.index === 9);
+  changed.nakshatra[i-1].end = changed.nakshatra[i].start = new Date(Date.parse(changed.nakshatra[i].start)+1000).toISOString();
+  assert.throws(()=>lunarComparison(timing,changed),/Unmatched/);
+  assert.equal(timing.windows[0].transits.length,18);
 });

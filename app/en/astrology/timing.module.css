@@ -21,6 +21,12 @@
 .card h4 { color:var(--muted); margin:0 0 .25rem; font-weight:500; }
 .card > strong { font-size:16px; }
 .card > div { margin-top:.75rem; }
+.moment { border-top:1px solid var(--line); padding-top:.75rem; }
+.moment h5 { font-size:inherit; margin:1rem 0 .4rem; }
+.moment .controls label { flex-basis:9rem; }
+.instant { margin-top:.75rem; }
+.instant > strong { display:block; margin:.35rem 0; }
+.panel > details > .controls { margin-top:.65rem; }
 .card b, .results small { display:block; }
 .results small { font-size:13px; color:var(--muted); }
 .section { border-top:1px solid var(--line); padding-block:.25rem; }
