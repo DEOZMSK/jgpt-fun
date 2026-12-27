@@ -14,8 +14,19 @@ Under **Position readings → Planet and house strength → Compare dates**, run
 - Compute the nine positions in TT and the ascendant in UT1. Use whole-sign houses from the return ascendant and classical rulers. Each annual chart has its own positions, separate from the natal D1. Use the complete angle internally. The displayed milliseconds describe numerical resolution only.
 - The owner-only same-origin operation receives two UTC bounds, the target Sun, node mode and site coordinates. It accepts at most 216 days in 1900–2100 UTC and returns at most two charts. Original annual boundaries can extend into adjacent years. No profile name, question, full natal record or city string is required. Responses use private no-store. No persistent schema changes or client readings.
 
+## Muntha and its ruler at the return
+
+`muntha-natal-lagna-solar-returns-v1` derives one point for each verified solar year. The chart marks the point as **Mu** in either layout. The table lists its house. Expand **How Muntha was calculated** for the natal baseline and completed years. In a comparison the house links are the intersection of the question's selected house numbers with the ruler's annual house and the houses it rules. Each number is shown once.
+
+- Advance the natal D1 ascendant by one whole sign per completed solar year, starting at zero at birth. For zero-based signs the result is `(natalSign + completed) % 12`. See [Rao §28.1](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=386). Keep the natal degree within that sign at entry as in [K. S. Charak's worked example](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=107). The display is fixed at the return. It does not interpolate a moving point between returns.
+- Only number crossings already solved by the engine. For each endpoint, take the nearest integral count of sidereal years elapsed since birth and require a residual below one day over the supported interval. Zero must match birth exactly. Require consecutive counts. The search estimate cannot choose which side of a crossing an event belongs to. The existing half-open year interval does that.
+- Count whole-sign houses from the annual ascendant. Find the sign's classical ruler in the annual positions, including its motion and the houses it rules. Scorpio uses Mars, Aquarius uses Saturn. A change of site can move both houses but keeps the point's sign and ruler for that crossing. The Muntha ruler is one candidate in a separate year-lord selection procedure. See [Rao §28.6, example 120](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=393).
+- This view uses the validated saved chart in memory. No birth details or new fields are added to the annual request. The point, ruler and overlapping house links form one observation per year, with no votes or event predictions.
+
 ## Evidence and limits
 
 The test suite checks both synthetic relocation charts, a leap-day birth, a sub-second split, zero degrees, opposite phase, alternating nodes, site changes and malformed data. It compares TT roots with Swiss `solcross`, a second algorithm on the same ephemeris. In the textbook example the workshop gives 04:41:12.345 IST on 8 March 2000, about 8.7 seconds before the published 04:41:21. The starting solar longitudes also differ. No calibration offset was applied. Independent agreement to the second remains unverified.
 
-This stage covers solar returns and annual charts only. Muntha, Mudda Dasha, Tajika-specific aspects and automatic conclusions are outside this profile.
+The sign and house check in examples 118 and 120 matches the book. After 33 returns the Leo natal ascendant advances to Taurus, house 5 from annual Capricorn. Venus is in house 1. This check does not resolve the time difference above.
+
+Intra-year progression, Mudda Dasha, Tajika-specific aspects, year-lord selection and automatic conclusions remain outside this profile.

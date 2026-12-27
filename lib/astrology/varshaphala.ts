@@ -6,6 +6,7 @@ import { transitHouse } from "./transit-contract";
 import { VARGA_METHODS } from "./varga-methods";
 
 export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v1";
+export const SIDEREAL_YEAR_DAYS = 365.25636; // For seeding and identifying crossings only.
 export type Site = { latitude: number; longitude: number };
 export type Bounds = { start: string; end: string };
 export type VarshaInput = Bounds & Site & { sun: number; nodes: "mean" | "true" };

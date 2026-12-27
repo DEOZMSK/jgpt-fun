@@ -17,11 +17,12 @@ export function degreeLabel(longitude: number) {
 // rotate with the ascendant; this is a vector chart of the actual calculation.
 import { NORTH_CELLS, SOUTH_CELLS, NORTH_SIGN_LABELS } from "../../../lib/astrology/chart-geometry";
 export { NORTH_CELLS, SOUTH_CELLS, NORTH_SIGN_LABELS } from "../../../lib/astrology/chart-geometry";
-function AstrologyChartView({ chart, varga, southern, locale, referenceSign, overlay, physical }: { chart: VargaChart; varga: Varga; southern: boolean; locale: AstrologyLocale; referenceSign?: number; overlay?: ChartOverlay | null; physical?: readonly PlanetPosition[] }) {
+function AstrologyChartView({ chart, varga, southern, locale, referenceSign, overlay, physical, munthaSign }: { chart: VargaChart; varga: Varga; southern: boolean; locale: AstrologyLocale; referenceSign?: number; overlay?: ChartOverlay | null; munthaSign?: number; physical?: readonly PlanetPosition[] }) {
   const ascendantSign = Math.floor(chart.ascendant / 30);
   function bodyLines(sign: number, points: string, reserved?: readonly number[]) {
     const tokens: ChartTextToken[] = [
       ...(ascendantSign === sign ? [{ label: "Asc", layer: "natal" as const }] : []),
+      ...(munthaSign === sign ? [{ label: "Mu", layer: "natal" as const, title: locale === "ru" ? "Мунтха" : "Muntha" }] : []),
       ...chart.planets.filter(p => p.sign === sign).map(p => {
         const d = signDignity(p.name, p.sign), c = physical ? planetaryCombustion(p.name, physical).status === "combust" : false;
         const ru = locale === "ru";
@@ -37,6 +38,7 @@ function AstrologyChartView({ chart, varga, southern, locale, referenceSign, ove
   return <svg viewBox="-1 -1 402 402" className={styles.chart} role="img" aria-label={locale === "ru" ? `${varga}, ${southern ? "южный" : "северный"} стиль, асцендент ${astrologyName(SIGNS[ascendantSign], locale)}. Положения доступны в таблице.` : `${varga} ${southern ? "South" : "North"} Indian chart, ascendant ${SIGNS[ascendantSign]}. Full positions are in the table.`}>
     <title>{`${varga} — ${southern ? "fixed signs" : "fixed houses"}`}</title>
     <desc>{locale === "ru" ? "Стрелка вверх — экзальтация, вниз — падение, подчёркивание — свой знак. Звёздочка — сожжение по D1. В тесных ячейках отметки доступны в подсказках и таблице." : "Up arrow: exaltation; down arrow: debilitation; underline: own sign; asterisk: D1 combustion. In dense cells, indicators remain in tooltips and the table."}</desc>
+    {munthaSign !== undefined && <desc>{locale === "ru" ? "Mu — Мунтха" : "Mu — Muntha"} · {astrologyName(SIGNS[munthaSign],locale)}</desc>}
     {overlay && <desc>{overlay.mode === "transits" ? (locale === "ru" ? "Зелёные — транзитные планеты." : "Green: transit planets.") : (locale === "ru" ? "Серые — аспекты планет." : "Grey: planetary aspects.")} {overlay.markers.map(p => `${astrologyName(p.name, locale)}: ${astrologyName(SIGNS[p.sign], locale)}`).join("; ")}</desc>}
     {southern ? <>
       {SOUTH_CELLS.map(([column, row], sign) => <g key={sign}>

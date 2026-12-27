@@ -4,11 +4,11 @@ import { utcToJulianDays } from "./panchanga-core";
 import { lahiriMotion, lahiriPositions } from "./positions-core";
 import { initializeEngine } from "./swiss-runtime";
 import {
-  VARSHA_METHOD, normalizeVarshaInput, solarError, validVarshaphala, type Varshaphala,
+  SIDEREAL_YEAR_DAYS, VARSHA_METHOD, normalizeVarshaInput, solarError, validVarshaphala, type Varshaphala,
 } from "./varshaphala";
 
 const DAY = 86_400_000;
-const YEAR = 365.25636 * DAY; // Search seed only. Every boundary is solved from the ephemeris.
+const YEAR = SIDEREAL_YEAR_DAYS * DAY; // Every boundary is solved from the ephemeris.
 const iso = (ms: number) => new Date(ms).toISOString();
 const julian = (ms: number) => utcToJulianDays(DateTime.fromMillis(ms, { zone: "UTC" }));
 

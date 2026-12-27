@@ -4,11 +4,10 @@ import { DateTime, IANAZone } from "luxon";
 import { useEffect, useRef, useState } from "react";
 import { ASTROLOGY_VERSION, SIGNS, type AstrologyCalculation } from "../../../lib/astrology/contracts";
 import { eventInstants } from "../../../lib/astrology/lunar-bala";
+import { readMunthaYears, type MunthaRow, type MunthaYears } from "../../../lib/astrology/muntha";
 import { transitHouse } from "../../../lib/astrology/transit-contract";
 import { VARGA_METHODS } from "../../../lib/astrology/varga-methods";
-import {
-  annualHouses, solarError, solarOverlap, validVarshaphala, varshaInput, type SolarYear, type Varshaphala,
-} from "../../../lib/astrology/varshaphala";
+import { solarError, solarOverlap, varshaInput } from "../../../lib/astrology/varshaphala";
 import type { TimingComparison, TimingQuestion } from "../../../lib/astrology/timing-comparison";
 import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import { localVarshaTransport } from "../../../lib/local-workspace/controller";
@@ -31,15 +30,33 @@ function labels(locale: AstrologyLocale) {
   return { t, name, sign, stamp };
 }
 
-function AnnualChart({ year, locale, southern, question }: View & { year: SolarYear }) {
+function AnnualChart({ year, houses, muntha: m, locale, southern, question }: View & MunthaRow) {
   const { t, name, sign } = labels(locale);
+  const lord = m.lord.planet;
   const rising = Math.floor(year.ascendant / 30);
   const chart = { method: VARGA_METHODS.D1, ascendant:year.ascendant, planets:year.planets };
   const selected = question?.houses.map(h => h.number);
+  const relevant = selected?.filter(n => m.lord.rules.includes(n) || n === m.lord.house);
   return <>
+    <div className={css.moment} data-method={m.method}>
+      <strong>{t("Muntha at return","Мунтха при возвращении")} (Mu) · {sign(m.sign)} {degreeLabel(m.degree)} · {t("House","Дом")} {m.house}</strong>
+      <div>{t("Muntha ruler","Управитель Мунтхи")} · <strong>{name(m.ruler)}{lord.speed < 0 && " ℞"}</strong>
+        {" · "}{sign(lord.sign)} {degreeLabel(lord.longitude)} · {t("House","Дом")} {m.lord.house}</div>
+      <small>{t("Houses ruled","Управляет домами")} · {m.lord.rules.join(", ")} · {t("Sharing the Muntha sign","В знаке Мунтхи")} · {m.occupants.map(name).join(", ") || "—"}</small>
+      {!!relevant?.length && <small>{t("Houses linked to the question","Связь с домами вопроса")} · {relevant.join(", ")}</small>}
+      <details>
+        <summary>{t("How Muntha was calculated","Как рассчитана Мунтха")}</summary>
+        <small>{t("Natal D1 ascendant","Натальная лагна D1")} · {sign(m.natalSign)} {degreeLabel(m.degree)}</small>
+        <small>{t("Completed solar years","Завершено солнечных лет")} · {m.completed} · {t("Year in progress","Идёт год")} {m.completed+1}</small>
+        <small>{sign(m.natalSign)} + {m.completed} {t("signs","зн.")} → {sign(m.sign)} · {t("Count houses from","Дома от лагны года")} {sign(rising)}</small>
+        <small>{t("The degree stays at the natal value within the sign. This is a single annual reference. The lord of the year requires a separate calculation.",
+          "Градус внутри знака сохраняется от рождения. Это один годовой показатель. Управитель года определяется отдельно.")}</small>
+        <small>{m.method}</small>
+      </details>
+    </div>
     <div className={css.cards}>
       <div className={styles.chartTile}>
-        <AstrologyChart chart={chart} varga="D1" southern={!!southern} physical={year.planets} locale={locale} />
+        <AstrologyChart chart={chart} varga="D1" munthaSign={m.sign} southern={!!southern} physical={year.planets} locale={locale} />
       </div>
       <div className={styles.compactTable} tabIndex={0} role="region" aria-label={t("Annual positions","Годовые положения")}>
         <table>
@@ -62,8 +79,8 @@ function AnnualChart({ year, locale, southern, question }: View & { year: SolarY
         <table>
           <thead><tr><th>{t("House","Дом")}</th><th>{t("Sign","Знак")}</th><th>{t("Ruler → house","Управитель → дом")}</th>
             <th>{t("Planets","Планеты")}</th></tr></thead>
-          <tbody>{annualHouses(year).map(h => <tr key={h.number} className={selected?.includes(h.number) ? css.link : undefined}>
-            <th scope="row">{selected?.includes(h.number) ? "• " : ""}{h.number}</th><td>{sign(h.sign)}</td>
+          <tbody>{houses.map(h => <tr key={h.number} className={selected?.includes(h.number) ? css.link : undefined}>
+            <th scope="row">{selected?.includes(h.number) ? "• " : ""}{h.number}{h.number === m.house && " · Mu"}</th><td>{sign(h.sign)}</td>
             <td>{name(h.lord)} → {h.lordHouse}</td><td>{h.occupants.map(name).join(", ") || "—"}</td>
           </tr>)}</tbody>
         </table>
@@ -72,7 +89,8 @@ function AnnualChart({ year, locale, southern, question }: View & { year: SolarY
   </>;
 }
 
-export function VarshaResults({ annual, site, timing, ...view }: View & { annual: Varshaphala; site: Location }) {
+export function VarshaResults({ data, site, timing, ...view }: View & { data: MunthaYears; site: Location }) {
+  const { annual, rows } = data;
   const { t, stamp, sign } = labels(view.locale);
   const windows = [t("First 30 days","Первые 30 дней"), t("Between windows","Между интервалами"), t("Six months later","Через полгода")];
   return <div className={css.results} data-method={annual.method}>
@@ -84,7 +102,7 @@ export function VarshaResults({ annual, site, timing, ...view }: View & { annual
         "Одна годовая карта действует на всём промежутке. Сама по себе она не различает два срока.")
       : t("The comparison crosses a solar return. Both charts use the same chosen coordinates.",
         "Внутри сравнения происходит солнечное возвращение. Обе карты рассчитаны для одних выбранных координат.")}</p>}
-    {annual.years.map(y => <section className={css.card} key={y.start}>
+    {rows.map(({year:y,...facts}) => <section className={css.card} key={y.start}>
       <h3>{t("Annual ascendant","Лагна года")} · {sign(Math.floor(y.ascendant/30))} {degreeLabel(y.ascendant)}</h3>
       <b>{t("Solar return","Солнечное возвращение")} · {stamp(y.start,site.zone)}</b>
       <small>{t("Until","До")} {stamp(y.end,site.zone)} · {t("end excluded","конец не включён")}</small>
@@ -100,7 +118,7 @@ export function VarshaResults({ annual, site, timing, ...view }: View & { annual
           </div>;
         })}
       </div>}
-      <AnnualChart {...view} year={y} />
+      <AnnualChart {...view} year={y} {...facts} />
       <details>
         <summary>{t("Check the return","Сверить возвращение")}</summary>
         <small>UTC · {y.start} — {y.end}</small>
@@ -129,7 +147,7 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
   const site = custom ? place : {label:birth.place,lat:String(birth.latitude),lon:String(birth.longitude),zone:birth.timezone};
   const [date,setDate] = useState(() => DateTime.now().setZone(birth.timezone).toISODate() ?? "");
   const [time,setTime] = useState("12:00:00");
-  const [annual,setAnnual] = useState<Varshaphala | null>(null);
+  const [annual,setAnnual] = useState<MunthaYears | null>(null);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -167,10 +185,10 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
     pending.current = request;
     setBusy(true);
     try {
-      const data = await localVarshaTransport(input,request.signal);
+      const response = await localVarshaTransport(input,request.signal);
       if (request.signal.aborted) return;
-      if (!validVarshaphala(data,input,result.engineVersion) || data.years[0].start < birth.utc ||
-          (timing && data.engineVersion !== timing.engine)) {
+      const data = readMunthaYears(result,input,response);
+      if (!data || (timing && data.annual.engineVersion !== timing.engine)) {
         setError(t("Annual results do not match the saved chart or engine. Recalculate and retry.",
           "Годовые данные расходятся с картой или версией движка. Пересчитай карту и повтори."));
         return;
@@ -185,7 +203,7 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
   }
   if (result.version !== ASTROLOGY_VERSION) return <p role="status">{t("Recalculate with v6.","Пересчитай карту с профилем v6.")}</p>;
   return <section className={css.panel}>
-    <h3>{t("Varshaphala · annual chart","Варшапхала · годовая карта")}</h3>
+    <h3>{t("Varshaphala · annual chart and Muntha","Варшапхала · годовая карта и Мунтха")}</h3>
     <p>{t("The Sun returns to its natal D1 longitude in Lahiri. The return location changes the ascendant and houses. The instant in UTC stays the same.",
       "Солнце возвращается на натальную долготу D1 по Лахири. От места зависят лагна и дома. Момент по UTC остаётся тем же.")}</p>
     <label><input type="checkbox" checked={custom} onChange={e=>{clear();setCustom(e.target.checked);}} />
@@ -210,6 +228,6 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
       {busy && <button type="button" onClick={clear}>{t("Cancel","Отмена")}</button>}
     </div>
     {error && <p role="alert">{error}</p>}
-    {annual && <VarshaResults annual={annual} site={site} {...view} />}
+    {annual && <VarshaResults data={annual} site={site} {...view} />}
   </section>;
 }

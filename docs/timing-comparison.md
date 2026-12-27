@@ -12,7 +12,7 @@ The profile `two-30-day-windows-six-months-v4` is read-only. Select a saved char
 - [Chara Dasha](chara-dasha.md) is a separate two-level sign timeline. Original periods, local moments and transit rows refer to the same boundaries. Each distinct sign links to the selected D1 houses, arudhas and karakas directly and by rashi drishti.
 - [Navamsha Dasha](navamsha-dasha.md) uses two levels of D9 signs with selected D9 houses, arudhas and D1 roles located in D9. A shared Chara and Navamsha boundary is a single instant.
 - [Varshaphala](varshaphala.md) can be calculated on demand for the same interval. The return site is independent of the event clock. The event clock still determines local comparison windows.
-- `owner-d1-topics-v8` retains v2 house and ruler selection. The local selector also recognizes collective arudha and karaka requests, lunar timing terms, Ashtottari, Chara Dasha, Navamsha Dasha and solar return questions. One event can match a selected house, its ruler, an unambiguous chara karaka or a named planet. Keep it once with all explanations. The optional filter only changes the display. This is an inspection aid, not a best-date score.
+- `owner-d1-topics-v9` retains v2 house and ruler selection. The local selector also recognizes collective arudha and karaka requests, lunar timing terms, Ashtottari, Chara Dasha, Navamsha Dasha, solar returns, Muntha and its ruler. One event can match a selected house, its ruler, an unambiguous chara karaka or a named planet. Keep it once with all explanations. The optional filter only changes the display. This is an inspection aid, not a best-date score.
 
 ## Local moments and lunar rules
 

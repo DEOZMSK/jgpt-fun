@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import * as sweph from "sweph";
 import { AstrologyInputError } from "./astrology/contracts";
 import { calculateAstrology } from "./astrology/engine-core";
+import { munthaPosition, readMunthaYears } from "./astrology/muntha";
 import { utcToJulianDays } from "./astrology/panchanga-core";
 import { lahiriMotion } from "./astrology/positions-core";
 import { questionTools } from "./astrology/question-tools";
@@ -96,16 +97,24 @@ test("A four-second Delhi shift is evaluated from the saved Sun, not a cached ci
   assert.ok(Math.abs(Date.parse(changed.start)-Date.parse(base.start)-4000)<100);
   assert.notEqual(base.ascendant,changed.ascendant);
   assert.deepEqual(annualHouses(base),annualHouses(changed));
+  const point = (c: typeof later) => {
+    const input = varshaInput(c,plans[1],c.birth);
+    return readMunthaYears(c,input,calculateVarshaphala(input))!.rows[0].muntha;
+  };
+  const a = point(charts[1]), b = point(later);
+  assert.notEqual(a.degree,b.degree);
+  assert.deepEqual([a.sign,a.house,a.ruler,a.lord.house],[b.sign,b.house,b.ruler,b.lord.house]);
 });
 
 test("Recognize explicit annual chart questions without confusing annual transits", () => {
   const pick = (question: string) => questionTools(charts[0].charts.D1,question)!;
   for (const question of ["Варшапхала", "Годовую карту переезда", "Солнечное возвращение", "возвращение Солнца",
-    "Varṣaphala", "Varshaphala", "annual chart", "Solar return"]) {
+    "Varṣaphala", "Varshaphala", "annual chart", "Solar return", "Где Мунтха?", "Управитель Мунтхи",
+    "Мунтхеша", "Проверить Мунтхешу", "Muntha ruler", "Munthā", "Munthesh", "Muntheśa"]) {
     assert.equal(pick(question).asksVarsha,true);
     assert.equal(pick(question).needsTiming,true);
   }
-  for (const q of ["Yearly transits","Транзиты на год","Solar eclipse"]) assert.equal(pick(q).asksVarsha,false);
+  for (const q of ["Yearly transits","Транзиты на год","Solar eclipse","Munthana","Мунтхар"]) assert.equal(pick(q).asksVarsha,false);
 });
 
 test("Reject malformed requests, unsupported natal data and dates before birth", () => {
@@ -127,4 +136,80 @@ test("Refuse unrelated, corrupted and incomplete responses before rendering", ()
     {...v,years:[a]},{...v,years:[b]},{...v,years:[a,{...b,start:shift(b.start,1)}]},
     {...v,years:[a,{...b,ascendant:360}]},{...v,years:[a,{...b,planets:[...b.planets].reverse()}]},
     {...v,years:[a,{...b,planets:a.planets.slice(1)}]}]) assert.equal(valid(bad),false);
+});
+
+test("Muntha counts completed returns from natal D1 with the classical ruler and natal degree", () => {
+  const lords = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
+  for (let s=0;s<12;s++) for (const completed of [0,1,11,12,13,31,200]) {
+    const asc = s * 30 + 29.99999999;
+    const p = munthaPosition(asc,completed);
+    assert.equal(p.sign,(s+completed)%12);
+    assert.equal(p.ruler,lords[p.sign]);
+    assert.equal(p.degree,asc % 30);
+  }
+  assert.equal(munthaPosition(210,31).sign,2); // Rao §28.1, Scorpio to Gemini
+  assert.equal(munthaPosition(120+14.6,46).sign,2); // Charak, Leo to Gemini
+  for (const [asc,n] of [[-1,0],[360,0],[NaN,1],[1,-1],[1,0.5],[1,Infinity]]) {
+    assert.throws(()=>munthaPosition(asc,n),RangeError);
+  }
+});
+
+test("Rao examples 118 and 120 reproduce Taurus in house 5 and Venus in house 1", () => {
+  const c = calculateAstrology({date:"1967-03-08",time:"17:40:00",timezone:"Asia/Kolkata",latitude:26.3,
+    longitude:73+4/60,nodes:"mean",accuracy:"exact",place:"Published example 118"});
+  const input = varshaInput(c,{start:"2000-05-01T00:00:00.000Z",end:"2000-05-02T00:00:00.000Z"},c.birth);
+  const data = readMunthaYears(c,input,calculateVarshaphala(input))!;
+  const { year, muntha: m } = data.rows[0];
+  assert.deepEqual([m.natalSign,m.completed,Math.floor(year.ascendant/30),m.sign,m.house],[4,33,9,1,5]);
+  assert.deepEqual([m.ruler,m.lord.planet.sign,m.lord.house],["Venus",9,1]);
+});
+
+test("Two relocation windows show a ruler change in Sydney and just one annual reference in Delhi", () => {
+  for (const [i,c] of charts.entries()) {
+    const v = calculateVarshaphala(inputs[i]);
+    const before = structuredClone(v);
+    const data = readMunthaYears(c,inputs[i],v)!;
+    assert.deepEqual(data.rows.map(({muntha:m})=>[m.completed,m.sign,m.house,m.ruler,m.lord.planet.sign,
+      m.lord.house,m.lord.rules,m.lord.planet.speed < 0]),i ?
+      [[30,2,10,"Mercury",5,1,[1,10],false]] :
+      [[46,7,2,"Mars",10,5,[2,7],false],[47,8,12,"Jupiter",3,7,[3,12],true]]);
+    for (const {year,muntha:m} of data.rows) {
+      assert.equal(m.degree,c.charts.D1.ascendant%30);
+      assert.equal(m.lord.planet,year.planets.find(p=>p.name===m.ruler));
+      assert.deepEqual(m.occupants,[]);
+    }
+    assert.deepEqual(v,before);
+  }
+  const moved = varshaInput(charts[0],plans[0],charts[1].birth);
+  const data = readMunthaYears(charts[0],moved,calculateVarshaphala(moved))!;
+  assert.deepEqual(data.rows.map(({muntha:m})=>[m.sign,m.house,m.ruler,m.lord.house]),[[7,5,"Mars",8],[8,3,"Jupiter",10]]);
+});
+
+test("Return zero, a UTC year wrap and the millisecond of change use astronomical boundaries", () => {
+  const c = calculateAstrology({...examples[0],date:"2000-12-31",time:"23:59:55",timezone:"UTC",place:"Synthetic",accuracy:"exact"});
+  const first = varshaInput(c,{start:c.birth.utc,end:shift(c.birth.utc,1)},c.birth);
+  const d = readMunthaYears(c,first,calculateVarshaphala(first))!.rows[0];
+  assert.equal(d.muntha.completed,0);
+  assert.equal(d.muntha.house,1);
+  assert.deepEqual(d.muntha.occupants,["Moon","Venus"]);
+  assert.ok(d.year.end.startsWith("2002-01-01"));
+  for (const [chart,edge,count] of [[c,d.year.end,1],[charts[0],calculateVarshaphala(inputs[0]).years[1].start,47]] as const) {
+    for (const offset of [-1,0,1]) {
+      const input = varshaInput(chart,{start:shift(edge,offset),end:shift(edge,offset+1)},chart.birth);
+      const rows = readMunthaYears(chart,input,calculateVarshaphala(input))!.rows;
+      assert.deepEqual(rows.map(r=>r.muntha.completed),[offset < 0 ? count-1 : count]);
+    }
+  }
+});
+
+test("Reject a wrong natal basis, displaced return, engine mismatch or missing ruler before displaying Muntha", () => {
+  const c = charts[1], input = inputs[1], v = calculateVarshaphala(input), [y] = v.years;
+  const shifted = {...y,start:shift(y.start,10*86400000),end:shift(y.end,10*86400000)};
+  for (const raw of [null,{...v,years:[shifted]},{...v,engineVersion:"other"},
+    {...v,years:[{...y,planets:y.planets.filter(p=>p.name!=="Mercury")}]}]) {
+    assert.equal(readMunthaYears(c,input,raw),null);
+  }
+  assert.equal(readMunthaYears(charts[0],input,v),null);
+  assert.equal(readMunthaYears(c,{...input,latitude:0},v),null);
+  assert.equal(readMunthaYears({...c,ascendant:0},input,v),null);
 });
