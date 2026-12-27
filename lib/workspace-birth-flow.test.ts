@@ -4,7 +4,7 @@ import { calculateAstrology } from "./astrology/engine-core";
 import { VARGAS } from "./astrology/contracts";
 import { birthCalculationIssue, discardBirthDraft, saveBirthChart } from "./local-workspace/birth-flow";
 import {
-  localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
+  localAstrologyTransport, localDayPanchangaTransport, localMonthTransport, localMuddaTransport,
   localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, localVarshaTransport, WorkspaceController,
 } from "./local-workspace/controller";
 import { decodeWorkspace, emptyDraft, emptyWorkspace, hasUnsavedProfile, isOutdated, sampleDraft, WorkspaceError, type WorkspaceData } from "./local-workspace/model";
@@ -26,10 +26,10 @@ test("every workshop calculation keeps the same-origin session and handles a sig
     new Response(null, { status: 404 }));
   const signal = new AbortController().signal;
   for (const transport of [localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
-    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, localVarshaTransport]) {
+    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, localVarshaTransport, localMuddaTransport]) {
     await assert.rejects(transport({} as never, signal), { code: "workshop_sign_in_required" });
   }
-  assert.equal(request.mock.calls.length, 8);
+  assert.equal(request.mock.calls.length, 9);
   for (const { arguments: [url, options] } of request.mock.calls) {
     assert.equal(url, "/api/astrology/calculate");
     assert.equal(options?.credentials, "same-origin");
@@ -37,7 +37,7 @@ test("every workshop calculation keeps the same-origin session and handles a sig
   }
 });
 
-test("lunar timing sends UTC bounds only, even if a caller supplies extra data", async (t) => {
+test("annual and lunar requests send only required fields even if a caller supplies extra data", async (t) => {
   const request = t.mock.method(globalThis, "fetch", async (_url: string, _init?: RequestInit) =>
     Response.json({track: {}}));
   const bounds = {start:"2026-12-26T00:00:00.000Z", end:"2027-07-26T00:00:00.000Z"};
@@ -47,6 +47,9 @@ test("lunar timing sends UTC bounds only, even if a caller supplies extra data",
   const site = {latitude:0,longitude:0,sun:0,nodes:"mean" as const};
   await localVarshaTransport({...extra,...site},new AbortController().signal);
   assert.deepEqual(JSON.parse(String(request.mock.calls[1].arguments[1]?.body)),{operation:"solar-return",...bounds,...site});
+  const basis = {sun:25,first:5,elapsed:0.21,returns:["2026-06-01T00:00:00.000Z","2027-06-01T06:00:00.000Z"]};
+  await localMuddaTransport({...extra,...site,...basis},new AbortController().signal);
+  assert.deepEqual(JSON.parse(String(request.mock.calls[2].arguments[1]?.body)),{operation:"mudda",...basis});
 });
 
 test("new chart preflight rejects unknown or approximate accuracy before saving any profile", async () => {

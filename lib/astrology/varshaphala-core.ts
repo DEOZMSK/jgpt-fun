@@ -12,6 +12,11 @@ const YEAR = SIDEREAL_YEAR_DAYS * DAY; // Every boundary is solved from the ephe
 const iso = (ms: number) => new Date(ms).toISOString();
 const julian = (ms: number) => utcToJulianDays(DateTime.fromMillis(ms, { zone: "UTC" }));
 
+function crossed(ms: number, offset: (ms: number) => number) {
+  const current = offset(ms);
+  return current >= 0 && current < 2e-8 && offset(ms-1) < 0;
+}
+
 /** First UTC millisecond at or after a forward crossing. Reject a failed bracket
  * rather than interpreting the discontinuity opposite the target as a return. */
 function crossing(estimate: number, offset: (ms: number) => number) {
@@ -23,14 +28,25 @@ function crossing(estimate: number, offset: (ms: number) => number) {
     if (offset(mid) < 0) lo = mid;
     else hi = mid;
   }
-  if (!(offset(lo) < 0 && offset(hi) >= 0 && offset(hi) < 2e-8)) throw new Error("Unresolved solar return");
+  if (!crossed(hi,offset)) throw new Error("Unresolved solar return");
   return hi;
+}
+
+/** Caller initializes Swiss Lahiri. The node mode has no effect on the Sun. */
+const offsetAt = (target: number) => (ms: number) => solarError(lahiriMotion(julian(ms)[0],"Sun","mean").longitude,target);
+
+export function isSolarCrossing(ms: number, target: number) {
+  return crossed(ms,offsetAt(target));
+}
+
+export function solarArcCrossing(estimate: number, target: number) {
+  return crossing(estimate,offsetAt(target));
 }
 
 export function calculateVarshaphala(raw: unknown): Varshaphala {
   const input = normalizeVarshaInput(raw);
   initializeEngine();
-  const offset = (ms: number) => solarError(lahiriMotion(julian(ms)[0],"Sun",input.nodes).longitude,input.sun);
+  const offset = offsetAt(input.sun);
   const start = Date.parse(input.start), end = Date.parse(input.end);
   const nearest = crossing(start - offset(start) / 360 * YEAR,offset);
   let cursor = nearest <= start ? nearest : crossing(nearest - YEAR,offset);

@@ -1,6 +1,7 @@
 import type { DayPanchangaResult } from "../astrology/day-panchanga-contract";
 import type { LunarTrack, LunarTrackInput } from "../astrology/lunar-track-contract";
 import type { VarshaInput } from "../astrology/varshaphala";
+import type { MuddaInput } from "../astrology/mudda";
 import { validDayPanchanga } from "../astrology/validate-day-panchanga";
 import { ASTROLOGY_VERSION, VARGAS, type AstrologyCalculation, type Varga, type DashaSystem } from "../astrology/contracts";
 import { calculationPeriods, findCalculationPeriod } from "../astrology/dasha";
@@ -99,6 +100,8 @@ export const localLunarTransport = async ({ start, end }: LunarTrackInput, signa
   (await requestAstrology({ operation: "lunar-track", start, end }, signal)).track;
 export const localVarshaTransport = async ({ start, end, sun, nodes, latitude, longitude }: VarshaInput, signal: AbortSignal): Promise<unknown> =>
   (await requestAstrology({ operation: "solar-return", start, end, sun, nodes, latitude, longitude }, signal)).annual;
+export const localMuddaTransport = async ({ sun, first, elapsed, returns }: MuddaInput, signal: AbortSignal): Promise<unknown> =>
+  (await requestAstrology({ operation: "mudda", sun, first, elapsed, returns }, signal)).mudda;
 export type DayPanchangaTransport = (input: TransitInput, signal: AbortSignal) => Promise<DayPanchangaResult>;
 export const localDayPanchangaTransport: DayPanchangaTransport = async (input, signal) =>
   (await requestAstrology({ operation: "day-panchanga", ...input }, signal)).day;

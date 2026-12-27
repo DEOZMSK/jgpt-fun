@@ -87,7 +87,7 @@ export function annualHouses(year: SolarYear, selected?: readonly number[]) {
   }));
 }
 
-export function solarOverlap(year: SolarYear, w: Bounds) {
+export function solarOverlap(year: Bounds, w: Bounds) {
   const start = year.start > w.start ? year.start : w.start;
   const end = year.end < w.end ? year.end : w.end;
   return start < end ? { start, end } : null;

@@ -23,10 +23,26 @@ Under **Position readings → Planet and house strength → Compare dates**, run
 - Count whole-sign houses from the annual ascendant. Find the sign's classical ruler in the annual positions, including its motion and the houses it rules. Scorpio uses Mars, Aquarius uses Saturn. A change of site can move both houses but keeps the point's sign and ruler for that crossing. The Muntha ruler is one candidate in a separate year-lord selection procedure. See [Rao §28.6, example 120](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=393).
 - This view uses the validated saved chart in memory. No birth details or new fields are added to the annual request. The point, ruler and overlapping house links form one observation per year, with no votes or event predictions.
 
+## Mudda Dasha
+
+The owner workshop computes two levels under `mudda-lahiri-natal-moon-solar-arc-v1`. The method is experimental. It follows the solar-day definition in [P. V. R. Narasimha Rao §30.3, table 76](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=411) and the proportional subperiod scheme in [K. S. Charak, chapter V](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=29).
+
+1. Take the **natal D1 Moon in Lahiri**. Divide its longitude by 40/3 degrees. The integer part is the zero-based nakshatra. Add the completed solar returns already verified for Muntha and reduce modulo nine, starting with Ketu. This choice is separate from the annual Moon convention and the natal engine's True Pushya dasha clock.
+2. One solar day means one degree of geocentric sidereal solar motion. Major arcs equal the corresponding Vimshottari years times three. Each full parent starts its subperiods with its own ruler, using the Vimshottari order and proportions out of 120.
+3. The fractional part of the natal mansion gives the elapsed share of the first full parent. Construct the complete subperiod grid before clipping at the return. The unused leading portion of that parent closes the cycle. This phase convention preserves 360 degrees and avoids restarting the first subperiod. Recompute the seed at the next return.
+4. Find each crossing using the same Swiss Lahiri solver as the solar returns. A uniform time fraction only seeds the search. Every interval includes its start and excludes its end. Preserve the next return as the exact endpoint. Sub-millisecond intervals that collapse at grid resolution are omitted.
+5. A single date shows the active pair at the chosen local time. In comparison mode, the two reference instants use noon on each opening date in the event zone when unambiguous. Expand the three clipped lists to inspect every change. The exact times in the year list belong to the annual periods, even when a window cuts them short. The annual houses of the rulers use the selected return coordinates. A repeated ruler is displayed once in the house notes.
+
+The second owner-only POST carries the solar target, first ruler index, elapsed fraction and two or three UTC crossings. It sends no additional location, profile, question, age, birth instant or raw Moon longitude. The server checks the crossings against the ephemeris before solving at most 82 subperiods per year. The workshop binds the returned milliseconds to the exact input, engine and method and checks coverage and plausible solar motion. A failed request leaves the annual chart available without a substitute timeline.
+
+### Reference discrepancy
+
+In [Rao example 122](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=408), 21 years and the printed natal Moon at 29°28′ Sagittarius give Rahu with 42.66° remaining. Adding 42.66 ordinary days to the return lands on July 14, 1993, the listed date. The stated solar arc crosses on July 16 in India. Using the engine Moon yields 42.69528° and also July 16. July 24 falls in Jupiter in both readings. No date offset was applied. This discrepancy and the split-parent subperiod convention still require a matching external reference. Do not infer event certainty from agreement between related clocks.
+
 ## Evidence and limits
 
 The test suite checks both synthetic relocation charts, a leap-day birth, a sub-second split, zero degrees, opposite phase, alternating nodes, site changes and malformed data. It compares TT roots with Swiss `solcross`, a second algorithm on the same ephemeris. In the textbook example the workshop gives 04:41:12.345 IST on 8 March 2000, about 8.7 seconds before the published 04:41:21. The starting solar longitudes also differ. No calibration offset was applied. Independent agreement to the second remains unverified.
 
 The sign and house check in examples 118 and 120 matches the book. After 33 returns the Leo natal ascendant advances to Taurus, house 5 from annual Capricorn. Venus is in house 1. This check does not resolve the time difference above.
 
-Intra-year progression, Mudda Dasha, Tajika-specific aspects, year-lord selection and automatic conclusions remain outside this profile.
+Intra-year Muntha progression, Tajika-specific aspects, year-lord selection and automatic conclusions remain outside this profile.

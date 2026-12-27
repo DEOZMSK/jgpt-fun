@@ -46,7 +46,9 @@ export function readMunthaYears(result: AstrologyCalculation, input: VarshaInput
     };
     rows.push({ year, houses, muntha });
   }
-  return { annual: response, rows };
+  const moon = result.charts.D1.planets.find(p => p.name === "Moon");
+  if (!moon || moon.longitude !== result.planets.find(p => p.name === "Moon")?.longitude) return null;
+  return { annual: response, rows, natalMoon: moon.longitude };
 }
 
 export type MunthaYears = NonNullable<ReturnType<typeof readMunthaYears>>;
