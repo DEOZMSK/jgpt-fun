@@ -14,6 +14,7 @@ import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/work
 import { activeAt, lunarComparison, type LunarComparison, type LunarSegment } from "../../../lib/astrology/lunar-bala";
 import { localLunarTransport, localYearTransitTransport } from "../../../lib/local-workspace/controller";
 import { CitySearch } from "./CitySearch";
+import { VarshaPanel } from "./Varshaphala";
 import { LunarKey, LunarMoment, LunarReading, LunarTimeline } from "./LunarTiming";
 import css from "./timing.module.css";
 
@@ -210,7 +211,7 @@ export function TimingResults({ report, locale, question, lunar }: View) {
   </div>;
 }
 
-export function TimingPanel({ result, locale, question }: Props & { result: AstrologyCalculation }) {
+export function TimingPanel({ result, locale, question, southern }: Props & { result: AstrologyCalculation; southern: boolean }) {
   const [chosenDate, setDate] = useState<string | null>(null);
   const [openedAt] = useState(() => DateTime.utc());
   const [zone, setZone] = useState("Etc/UTC");
@@ -262,6 +263,8 @@ export function TimingPanel({ result, locale, question }: Props & { result: Astr
     {requested && !report && <AshtottariSummary analysis={requested} locale={locale} />}
     {requestedChara && !report && <SignSummary analysis={requestedChara} locale={locale} />}
     {requestedNavamsha && !report && <SignSummary analysis={requestedNavamsha} locale={locale} />}
+    {question.asksVarsha && !report && <p>{t("Run the comparison below, then choose Compare annual charts. For one date, open Varshaphala above.",
+      "Выполни сравнение ниже и нажми «Сопоставить годовые карты». Для одной даты открой «Варшапхала» в инструментах карты.")}</p>}
     <details>
       <summary>{t("Compare dates · now and six months later", "Сравнить сроки · сейчас и через полгода")}</summary>
       <p>{t("Select the city of the event or enter its IANA zone. Use the place where the step happens, such as departure or arrival. The city sets the clock only. Check the time zone for that date.",
@@ -277,6 +280,7 @@ export function TimingPanel({ result, locale, question }: Props & { result: Astr
       </div>
       {error && <p role="alert">{error}</p>}
       {report && <TimingResults report={report} question={question} locale={locale} lunar={lunar} />}
+      {report && <VarshaPanel southern={southern} result={result} locale={locale} timing={report} question={question} />}
     </details>
     <details>
       <summary>{t("Available and planned methods", "Какие методы работают и что в плане")}</summary>

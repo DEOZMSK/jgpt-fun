@@ -1,0 +1,215 @@
+"use client";
+
+import { DateTime, IANAZone } from "luxon";
+import { useEffect, useRef, useState } from "react";
+import { ASTROLOGY_VERSION, SIGNS, type AstrologyCalculation } from "../../../lib/astrology/contracts";
+import { eventInstants } from "../../../lib/astrology/lunar-bala";
+import { transitHouse } from "../../../lib/astrology/transit-contract";
+import { VARGA_METHODS } from "../../../lib/astrology/varga-methods";
+import {
+  annualHouses, solarError, solarOverlap, validVarshaphala, varshaInput, type SolarYear, type Varshaphala,
+} from "../../../lib/astrology/varshaphala";
+import type { TimingComparison, TimingQuestion } from "../../../lib/astrology/timing-comparison";
+import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
+import { localVarshaTransport } from "../../../lib/local-workspace/controller";
+import { AstrologyChart, degreeLabel } from "./AstrologyChart";
+import { CitySearch } from "./CitySearch";
+import { Periods } from "./LunarTiming";
+import css from "./timing.module.css";
+import styles from "./workspace.module.css";
+
+type View = { locale: AstrologyLocale; southern?: boolean; timing?: TimingComparison; question?: TimingQuestion };
+type Location = { label: string; lat: string; lon: string; zone: string };
+
+function labels(locale: AstrologyLocale) {
+  const t = (en: string, ru: string) => locale === "ru" ? ru : en;
+  const name = (n: string) => astrologyName(n,locale);
+  const sign = (s: number) => name(SIGNS[s]);
+  const stamp = (utc: string, zone: string) => <time dateTime={utc} title={utc}>
+    {DateTime.fromISO(utc,{zone}).toFormat(t("yyyy-MM-dd HH:mm:ss.SSS ZZ","dd.MM.yyyy HH:mm:ss.SSS ZZ"))}
+  </time>;
+  return { t, name, sign, stamp };
+}
+
+function AnnualChart({ year, locale, southern, question }: View & { year: SolarYear }) {
+  const { t, name, sign } = labels(locale);
+  const rising = Math.floor(year.ascendant / 30);
+  const chart = { method: VARGA_METHODS.D1, ascendant:year.ascendant, planets:year.planets };
+  const selected = question?.houses.map(h => h.number);
+  return <>
+    <div className={css.cards}>
+      <div className={styles.chartTile}>
+        <AstrologyChart chart={chart} varga="D1" southern={!!southern} physical={year.planets} locale={locale} />
+      </div>
+      <div className={styles.compactTable} tabIndex={0} role="region" aria-label={t("Annual positions","Годовые положения")}>
+        <table>
+          <thead><tr><th>{t("Planet","Планета")}</th><th>{t("Sign","Знак")}</th>
+            <th>{t("Degree","Градус")}</th><th>{t("House","Дом")}</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Asc</th><td>{sign(rising)}</td><td>{degreeLabel(year.ascendant)}</td><td>1</td></tr>
+            {year.planets.map(p => <tr key={p.name}>
+              <th scope="row">{name(p.name)}{p.speed < 0 && " ℞"}</th>
+              <td>{sign(p.sign)}</td><td>{degreeLabel(p.longitude)}</td><td>{transitHouse(p.sign,rising)}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <details open={!!selected?.length}>
+      <summary>{t("Annual houses and rulers", "Дома и управители годовой карты")}</summary>
+      {!!selected?.length && <small>{t("Highlighted houses from the question", "По вопросу выделены дома")} · {selected.join(", ")}</small>}
+      <div className={styles.compactTable} tabIndex={0} role="region" aria-label={t("Annual houses","Годовые дома")}>
+        <table>
+          <thead><tr><th>{t("House","Дом")}</th><th>{t("Sign","Знак")}</th><th>{t("Ruler → house","Управитель → дом")}</th>
+            <th>{t("Planets","Планеты")}</th></tr></thead>
+          <tbody>{annualHouses(year).map(h => <tr key={h.number} className={selected?.includes(h.number) ? css.link : undefined}>
+            <th scope="row">{selected?.includes(h.number) ? "• " : ""}{h.number}</th><td>{sign(h.sign)}</td>
+            <td>{name(h.lord)} → {h.lordHouse}</td><td>{h.occupants.map(name).join(", ") || "—"}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </details>
+  </>;
+}
+
+export function VarshaResults({ annual, site, timing, ...view }: View & { annual: Varshaphala; site: Location }) {
+  const { t, stamp, sign } = labels(view.locale);
+  const windows = [t("First 30 days","Первые 30 дней"), t("Between windows","Между интервалами"), t("Six months later","Через полгода")];
+  return <div className={css.results} data-method={annual.method}>
+    <strong>{site.label || t("Coordinates","Координаты")} · {site.zone}</strong>
+    <small>{annual.input.latitude}, {annual.input.longitude} · Lahiri · {t("Whole signs","Целые знаки")} ·
+      {" "}{annual.input.nodes === "mean" ? t("Mean node","Средний узел") : t("True node","Истинный узел")}</small>
+    {timing && <p>{annual.years.length === 1
+      ? t("One annual chart covers the entire comparison. It cannot distinguish the two dates on its own.",
+        "Одна годовая карта действует на всём промежутке. Сама по себе она не различает два срока.")
+      : t("The comparison crosses a solar return. Both charts use the same chosen coordinates.",
+        "Внутри сравнения происходит солнечное возвращение. Обе карты рассчитаны для одних выбранных координат.")}</p>}
+    {annual.years.map(y => <section className={css.card} key={y.start}>
+      <h3>{t("Annual ascendant","Лагна года")} · {sign(Math.floor(y.ascendant/30))} {degreeLabel(y.ascendant)}</h3>
+      <b>{t("Solar return","Солнечное возвращение")} · {stamp(y.start,site.zone)}</b>
+      <small>{t("Until","До")} {stamp(y.end,site.zone)} · {t("end excluded","конец не включён")}</small>
+      {timing && <div>
+        {timing.windows.map((w,i) => {
+          const part = solarOverlap(y,w);
+          return part && <div key={w.start}>
+            <small><strong>{windows[i]}</strong> · {timing.zone} · {stamp(part.start,timing.zone)} – {stamp(part.end,timing.zone)}</small>
+            {part.start === y.start && <details>
+              <summary>{t("Periods at the solar return","Даши в момент солнечного возвращения")}</summary>
+              <Periods w={w} utc={y.start} locale={view.locale} />
+            </details>}
+          </div>;
+        })}
+      </div>}
+      <AnnualChart {...view} year={y} />
+      <details>
+        <summary>{t("Check the return","Сверить возвращение")}</summary>
+        <small>UTC · {y.start} — {y.end}</small>
+        <small>{t("Birth Sun","Солнце при рождении")} · {annual.input.sun.toFixed(10)}°</small>
+        <small>{t("Return Sun","Солнце при возвращении")} · {y.planets[0].longitude.toFixed(10)}°</small>
+        <small>Δ · {solarError(y.planets[0].longitude,annual.input.sun).toFixed(10)}° · {t("Ayanamsha","Айанамша")} {y.ayanamshaDegrees.toFixed(8)}°</small>
+        <small>Swiss Ephemeris {annual.engineVersion} · {annual.method}</small>
+      </details>
+    </section>)}
+    <small>{t("The millisecond marks the computed crossing. Its accuracy depends on the birth time and ephemeris.",
+      "Миллисекунды показывают границу вычисления. Точность зависит от исходного времени рождения и эфемериды.")}</small>
+  </div>;
+}
+
+function coordinate(s: string) {
+  const value = s.trim().replace(",",".");
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value) ? Number(value) : NaN;
+}
+
+export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalculation }) {
+  const { locale, timing } = view;
+  const { t } = labels(locale);
+  const birth = result.birth;
+  const [custom,setCustom] = useState(false);
+  const [place,setPlace] = useState<Location>({ label:"",lat:"",lon:"",zone:"" });
+  const site = custom ? place : {label:birth.place,lat:String(birth.latitude),lon:String(birth.longitude),zone:birth.timezone};
+  const [date,setDate] = useState(() => DateTime.now().setZone(birth.timezone).toISODate() ?? "");
+  const [time,setTime] = useState("12:00:00");
+  const [annual,setAnnual] = useState<Varshaphala | null>(null);
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(),[]);
+  function clear() {
+    pending.current?.abort();
+    setAnnual(null); setError(""); setBusy(false);
+  }
+  function update(change: Partial<Location>) {
+    clear();
+    setPlace({...place,...change});
+  }
+  async function run() {
+    clear();
+    const latitude = coordinate(site.lat), longitude = coordinate(site.lon);
+    if (!IANAZone.isValidZone(site.zone) || !(Math.abs(latitude)<=89 && Math.abs(longitude)<=180)) {
+      setError(t("Check the coordinates and IANA time zone.","Проверь координаты и часовой пояс IANA."));
+      return;
+    }
+    const moments = timing ? [] : eventInstants(date,time,site.zone);
+    if (!timing && moments.length !== 1) {
+      setError(t("Choose a valid, unambiguous local time.","Выбери существующее и однозначное местное время."));
+      return;
+    }
+    const bounds = timing ? {start:timing.windows[0].start,end:timing.windows[2].end}
+      : {start:moments[0],end:new Date(Date.parse(moments[0])+1).toISOString()};
+    let input;
+    try { input = varshaInput(result,bounds,{latitude,longitude}); }
+    catch {
+      setError(t("Use a date after birth within 1900–2100 UTC. Recalculate an inconsistent chart.",
+        "Проверь дату после рождения в пределах 1900–2100 по UTC. При расхождении пересчитай исходную карту."));
+      return;
+    }
+    const request = new AbortController();
+    pending.current = request;
+    setBusy(true);
+    try {
+      const data = await localVarshaTransport(input,request.signal);
+      if (request.signal.aborted) return;
+      if (!validVarshaphala(data,input,result.engineVersion) || data.years[0].start < birth.utc ||
+          (timing && data.engineVersion !== timing.engine)) {
+        setError(t("Annual results do not match the saved chart or engine. Recalculate and retry.",
+          "Годовые данные расходятся с картой или версией движка. Пересчитай карту и повтори."));
+        return;
+      }
+      setAnnual(data);
+    } catch {
+      if (!request.signal.aborted) setError(t("Solar return unavailable. Check your owner session and retry.",
+        "Возвращение недоступно. Проверь вход владельца и повтори расчёт."));
+    } finally {
+      if (!request.signal.aborted) setBusy(false);
+    }
+  }
+  if (result.version !== ASTROLOGY_VERSION) return <p role="status">{t("Recalculate with v6.","Пересчитай карту с профилем v6.")}</p>;
+  return <section className={css.panel}>
+    <h3>{t("Varshaphala · annual chart","Варшапхала · годовая карта")}</h3>
+    <p>{t("The Sun returns to its natal D1 longitude in Lahiri. The return location changes the ascendant and houses. The instant in UTC stays the same.",
+      "Солнце возвращается на натальную долготу D1 по Лахири. От места зависят лагна и дома. Момент по UTC остаётся тем же.")}</p>
+    <label><input type="checkbox" checked={custom} onChange={e=>{clear();setCustom(e.target.checked);}} />
+      {" "}{t("Use another location at the return","Указать другое место на момент возвращения")}</label>
+    {!custom ? <p>{t("Birthplace","Место рождения")} · {site.label} · {site.zone} · {site.lat}, {site.lon}</p> : <>
+      <CitySearch value={place.label} label={t("Return city (optional)","Город возвращения (по желанию)")} locale={locale}
+        disabled={busy} onChange={label=>update({label,lat:"",lon:"",zone:""})}
+        onSelect={p=>update({label:p.label,lat:String(p.latitude),lon:String(p.longitude),zone:p.timezone})} />
+      <div className={css.controls}>
+        <label>{t("Latitude","Широта")}<input value={site.lat} maxLength={24} onChange={e=>update({lat:e.target.value,label:""})} /></label>
+        <label>{t("Longitude","Долгота")}<input value={site.lon} maxLength={24} onChange={e=>update({lon:e.target.value,label:""})} /></label>
+        <label>{t("Time zone","Часовой пояс")}<input value={site.zone} maxLength={80} placeholder="Asia/Bishkek" onChange={e=>update({zone:e.target.value,label:""})} /></label>
+      </div>
+    </>}
+    <div className={css.controls}>
+      {!timing && <>
+        <label>{t("Chart active on","Карта на дату")}<input type="date" value={date} onChange={e=>{clear();setDate(e.target.value);}} /></label>
+        <label>{t("Local time","Местное время")}<input type="time" step="1" value={time} onChange={e=>{clear();setTime(e.target.value);}} /></label>
+      </>}
+      <button type="button" disabled={busy} onClick={run}>{busy ? t("Calculating…","Считаю…") : timing
+        ? t("Compare annual charts","Сопоставить годовые карты") : t("Calculate annual chart","Рассчитать годовую карту")}</button>
+      {busy && <button type="button" onClick={clear}>{t("Cancel","Отмена")}</button>}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {annual && <VarshaResults annual={annual} site={site} {...view} />}
+  </section>;
+}

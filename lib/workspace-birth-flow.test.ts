@@ -5,7 +5,7 @@ import { VARGAS } from "./astrology/contracts";
 import { birthCalculationIssue, discardBirthDraft, saveBirthChart } from "./local-workspace/birth-flow";
 import {
   localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
-  localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, WorkspaceController,
+  localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, localVarshaTransport, WorkspaceController,
 } from "./local-workspace/controller";
 import { decodeWorkspace, emptyDraft, emptyWorkspace, hasUnsavedProfile, isOutdated, sampleDraft, WorkspaceError, type WorkspaceData } from "./local-workspace/model";
 
@@ -26,10 +26,10 @@ test("every workshop calculation keeps the same-origin session and handles a sig
     new Response(null, { status: 404 }));
   const signal = new AbortController().signal;
   for (const transport of [localAstrologyTransport, localDayPanchangaTransport, localMonthTransport,
-    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport]) {
+    localSaturnTransitTransport, localTransitTransport, localYearTransitTransport, localLunarTransport, localVarshaTransport]) {
     await assert.rejects(transport({} as never, signal), { code: "workshop_sign_in_required" });
   }
-  assert.equal(request.mock.calls.length, 7);
+  assert.equal(request.mock.calls.length, 8);
   for (const { arguments: [url, options] } of request.mock.calls) {
     assert.equal(url, "/api/astrology/calculate");
     assert.equal(options?.credentials, "same-origin");
@@ -44,6 +44,9 @@ test("lunar timing sends UTC bounds only, even if a caller supplies extra data",
   const extra = {...bounds, place:"Synthetic", question:"Example", operation:"transit"};
   await localLunarTransport(extra,new AbortController().signal);
   assert.deepEqual(JSON.parse(String(request.mock.calls[0].arguments[1]?.body)),{operation:"lunar-track",...bounds});
+  const site = {latitude:0,longitude:0,sun:0,nodes:"mean" as const};
+  await localVarshaTransport({...extra,...site},new AbortController().signal);
+  assert.deepEqual(JSON.parse(String(request.mock.calls[1].arguments[1]?.body)),{operation:"solar-return",...bounds,...site});
 });
 
 test("new chart preflight rejects unknown or approximate accuracy before saving any profile", async () => {

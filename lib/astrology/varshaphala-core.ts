@@ -1,0 +1,49 @@
+import { DateTime } from "luxon";
+import * as sweph from "sweph";
+import { utcToJulianDays } from "./panchanga-core";
+import { lahiriMotion, lahiriPositions } from "./positions-core";
+import { initializeEngine } from "./swiss-runtime";
+import {
+  VARSHA_METHOD, normalizeVarshaInput, solarError, validVarshaphala, type Varshaphala,
+} from "./varshaphala";
+
+const DAY = 86_400_000;
+const YEAR = 365.25636 * DAY; // Search seed only. Every boundary is solved from the ephemeris.
+const iso = (ms: number) => new Date(ms).toISOString();
+const julian = (ms: number) => utcToJulianDays(DateTime.fromMillis(ms, { zone: "UTC" }));
+
+/** First UTC millisecond at or after a forward crossing. Reject a failed bracket
+ * rather than interpreting the discontinuity opposite the target as a return. */
+function crossing(estimate: number, offset: (ms: number) => number) {
+  let lo = Math.round(estimate) - 7 * DAY, hi = Math.round(estimate) + 7 * DAY;
+  const a = offset(lo), b = offset(hi);
+  if (!(a < 0 && a > -16 && b >= 0 && b < 16)) throw new Error("Solar return outside bracket");
+  while (hi - lo > 1) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (offset(mid) < 0) lo = mid;
+    else hi = mid;
+  }
+  if (!(offset(lo) < 0 && offset(hi) >= 0 && offset(hi) < 2e-8)) throw new Error("Unresolved solar return");
+  return hi;
+}
+
+export function calculateVarshaphala(raw: unknown): Varshaphala {
+  const input = normalizeVarshaInput(raw);
+  initializeEngine();
+  const offset = (ms: number) => solarError(lahiriMotion(julian(ms)[0],"Sun",input.nodes).longitude,input.sun);
+  const start = Date.parse(input.start), end = Date.parse(input.end);
+  const nearest = crossing(start - offset(start) / 360 * YEAR,offset);
+  let cursor = nearest <= start ? nearest : crossing(nearest - YEAR,offset);
+  const years: Varshaphala["years"] = [];
+  // At most two solar years can overlap this bounded interval.
+  for (let i = 0; i < 2 && cursor < end; i++) {
+    const next = i === 0 && nearest > start ? nearest : crossing(cursor + YEAR,offset);
+    const [jdTT,jdUT1] = julian(cursor);
+    const positions = lahiriPositions({jdTT,jdUT1},input);
+    years.push({start:iso(cursor),end:iso(next),...positions});
+    cursor = next;
+  }
+  const result = { method: VARSHA_METHOD, input, engineVersion: sweph.version(), years } as const;
+  if (!validVarshaphala(result,input,result.engineVersion)) throw new Error("Invalid solar return coverage");
+  return result;
+}

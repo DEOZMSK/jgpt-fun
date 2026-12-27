@@ -8,17 +8,17 @@ import styles from "./workspace.module.css";
 import { StrengthView } from "./StrengthView";
 import { TimingPanel } from "./TimingComparison";
 
-type Props = { result: AstrologyCalculation; locale: AstrologyLocale };
+type Props = { result: AstrologyCalculation; locale: AstrologyLocale; southern: boolean };
 
-export function QuestionTools({ result, locale }: Props) {
+export function QuestionTools({ result, locale, southern }: Props) {
   const [open, setOpen] = useState(false);
   return <details className={styles.details} onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>{locale === "ru" ? "Сила планет и домов · Подбор по вопросу" : "Planet and house strength · Explore a question"}</summary>
-    {open && <QuestionReport result={result} locale={locale} />}
+    {open && <QuestionReport southern={southern} result={result} locale={locale} />}
   </details>;
 }
 
-function QuestionReport({ result, locale }: Props) {
+function QuestionReport({ result, locale, southern }: Props) {
   const [question, setQuestion] = useState("");
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
   const name = (n: string) => astrologyName(n, locale);
@@ -61,7 +61,7 @@ function QuestionReport({ result, locale }: Props) {
       {needsTiming && <p>{t("For timing, confirm the date and time zone below. D1 alone does not establish dates.",
         "Для сравнения сроков проверь дату и часовой пояс ниже. По одной D1 датировать событие нельзя.")}</p>}
     </div>
-    <TimingPanel result={result} locale={locale} question={report} />
+    <TimingPanel southern={southern} result={result} locale={locale} question={report} />
     <StrengthView result={result} focus={report.focus} locale={locale} />
     {paka && <p><strong>{t("Paka Lagna", "Пака-лагна")} · {sign(paka.sign)}</strong><br />
       {sign(d1.rising)} → {name(paka.name)} → {sign(paka.sign)} · {house} {paka.house}</p>}

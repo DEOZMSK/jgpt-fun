@@ -21,6 +21,11 @@ export async function POST(request: NextRequest) {
   if (!release) return json({ code: "rate_limited", message: "Please wait before calculating again." }, 429);
   try {
     const input: unknown = JSON.parse(await readBoundedUtf8Stream(request.body, 4_096));
+    if (input && typeof input === "object" && !Array.isArray(input) && "operation" in input && input.operation === "solar-return") {
+      const { operation: _operation, ...range } = input;
+      const { calculateVarshaphala } = await import("../../../../lib/astrology/varshaphala-core");
+      return json({ annual: calculateVarshaphala(range) }, 200);
+    }
     if (input && typeof input === "object" && !Array.isArray(input) && "operation" in input && input.operation === "lunar-track") {
       const { operation: _operation, ...range } = input;
       const { calculateLunarTrack } = await import("../../../../lib/astrology/lunar-track-core");

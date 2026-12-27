@@ -69,7 +69,7 @@ export function LunarReading({ row, locale }: { row: LunarSegment; locale: Astro
   </>;
 }
 
-function Periods({ w, utc, locale }: { w: TimingWindow; utc: string; locale: AstrologyLocale }) {
+export function Periods({ w, utc, locale }: { w: TimingWindow; utc: string; locale: AstrologyLocale }) {
   const { t, name } = copy(locale);
   const signs = activeAt(w.chara ?? [],utc);
   const d9 = activeAt(w.navamsha ?? [],utc);
