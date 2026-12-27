@@ -20,7 +20,7 @@ const natural: Record<Lord, { friends: Lord[]; enemies: Lord[] }> = {
 const compound = ["great-enemy", "enemy", "neutral", "friend", "great-friend"] as const;
 const distance = (from: number, to: number) => (to - from + 12) % 12 + 1;
 
-function signLord(sign: number) {
+export function signLord(sign: number) {
   const lord = CLASSICAL.find(name => signDignity(name, sign).own);
   if (!lord) throw new RangeError("Missing classical ruler");
   return lord;

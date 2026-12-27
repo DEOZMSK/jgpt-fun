@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { calculateAstrology } from "./astrology/engine-core";
 import { calculateYearTransits } from "./astrology/year-transit-core";
 import { questionTools } from "./astrology/question-tools";
-import { changeCounts, charaLinks, compareTiming, eventLinks, loadTiming, periodLinks, segmentSlice, timingPlan, TimingError } from "./astrology/timing-comparison";
+import { changeCounts, charaLinks, navamshaLinks, compareTiming, eventLinks, loadTiming, periodLinks, segmentSlice, sharedSignChanges, timingPlan, TimingError } from "./astrology/timing-comparison";
+import { navamshaChildren, type NavamshaPeriod } from "./astrology/navamsha-dasha";
 import { charaChildren, type CharaPeriod } from "./astrology/chara-dasha";
 import { calculationPeriods, dashaChildren, periodAt } from "./astrology/dasha";
 import { ashtottariChildren, type AshtottariPeriod } from "./astrology/ashtottari";
@@ -144,23 +145,62 @@ test("Relocation sign periods retain all transitions, including between the two 
   }
 });
 
-test("Owner routing distinguishes implemented analyses, D9 and planned period systems", () => {
+test("Two relocation charts keep D9 houses and projected D1 roles separate at the local transitions", () => {
+  for (const [index, { result, years }] of fixtures.entries()) {
+    const { windows, navamsha } = compareTiming(result,start,result.birth.timezone,years);
+    assert.equal(navamsha.status,"available");
+    const [a,gap,b] = windows.map(w=>w.navamsha!);
+    assert.deepEqual([a,gap,b].map(changeCounts),[[0,0],[0,1],[0,0]]);
+    assert.deepEqual([a,b].map(rows=>rows[0].path.map(p=>p.sign)),index ? [[4,0],[4,1]] : [[9,6],[9,7]]);
+    const edge = index ? "2027-03-20T06:36:59.088Z" : "2027-02-28T01:25:40.152Z";
+    assert.equal(gap[0].end,edge);
+    assert.deepEqual(windows.flatMap(sharedSignChanges),index ? [] : [edge]);
+    assert.deepEqual(sharedSignChanges({...windows[1],chara:null}),[]);
+    assert.deepEqual(sharedSignChanges({...windows[1],navamsha:null}),[]);
+    for (const w of windows) {
+      for (const e of w.transits) {
+        const major: NavamshaPeriod = activeAt(navamsha.periods,e.at.utc)!;
+        assert.deepEqual(activeAt(w.navamsha!,e.at.utc)!.path,[major,activeAt(navamshaChildren(major),e.at.utc)]);
+      }
+    }
+    for (const [i,date] of [[0,start],[2,"2027-06-26"]] as const) {
+      const [noon] = eventInstants(date,"12:00",result.birth.timezone);
+      assert.deepEqual(activeAt(windows[i].navamsha!,noon)?.path,windows[i].navamsha![0].path);
+    }
+    assert.equal(activeAt(gap,edge),gap[1]);
+    assert.equal(a[0].path[1].ref,gap[0].path[1].ref);
+    assert.equal(b[0].path[1].ref,gap[1].path[1].ref);
+    const question = questionTools(result.charts.D1,relocation)!;
+    const [first,later] = [a,b].map(s=>navamshaLinks(s[0].path,question,navamsha));
+    assert.deepEqual([first[1].house,later[1].house],index ? [6,7] : [10,11]);
+    assert.deepEqual(later[1].contacts.filter(c=>c.house).map(c=>c.house),index ? [7,12] : [4,7]);
+    assert.deepEqual(later[1].contacts.flatMap(c=>c.arudhas),index ? ["A7"] : ["A7","A4"]);
+    assert.deepEqual(later[1].contacts.flatMap(c=>c.karakas),index ?
+      [{role:"AmK",name:"Rahu"},{role:"DK",name:"Mercury"}] : [{role:"DK",name:"Saturn"}]);
+    const both = navamshaLinks([b[0].path[0],{...b[0].path[1],sign:b[0].path[0].sign}],question,navamsha);
+    assert.equal(both.length,1);
+    assert.deepEqual(both[0].levels,[1,2]);
+  }
+});
+
+test("Owner routing distinguishes D9, Navamsha periods and Chara periods", () => {
   const chart = fixtures[1].result.charts.D1;
   const pick = (s:string) => questionTools(chart,s)!;
-  assert.deepEqual(pick("Ашттотари даша, Чара-даша, Навамша даша").pending,["navamsha"]);
-  assert.deepEqual(pick("Ashtottari, Chara Dasha and Navamsa Dasha").pending,["navamsha"]);
+  for (const q of ["Ашттотари даша, Чара-даша, Навамша даша", "Ashtottari, Chara Dasha and Navamsa Dasha",
+    "Navāṃśa Daśā", "по Навамша-даше", "Navamsha Dasa", "покажи Навамшу дашу"]) {
+    assert.equal(pick(q).asksNavamsha,true);
+    assert.equal(pick(q).needsTiming,true);
+  }
+  for (const q of ["Navamsha D9, чара-караки", "Навамша", "D9", "Chara Dasha"]) assert.equal(pick(q).asksNavamsha,false);
   for (const q of ["Чара-даша", "по Чара даше", "Chara Dasha", "Chara Dasa", "Cara Daśā"]) {
     assert.equal(pick(q).asksChara,true);
     assert.equal(pick(q).needsTiming,true);
-    assert.deepEqual(pick(q).pending,[]);
   }
   for (const q of ["Chara karakas", "чара-караки", "Navamsha Dasha"]) assert.equal(pick(q).asksChara,false);
   for (const q of ["Ашттотари","Аштоттари-даша","Ashtottari","Aṣṭottarī"]) {
     assert.equal(pick(q).asksAshtottari,true);
     assert.equal(pick(q).needsTiming,true);
-    assert.deepEqual(pick(q).pending,[]);
   }
-  assert.deepEqual(pick("Navamsha D9, чара-караки").pending,[]);
   assert.equal(pick("анализ арудх").arudhas.length,12);
   assert.equal(pick("анализ карак").karakas.length,8);
   assert.equal(pick("переезд через полгода").needsTiming,true);

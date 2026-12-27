@@ -1,11 +1,10 @@
-import { ASTROLOGY_VERSION, type AstrologyCalculation, type PlanetName, type VargaChart } from "./contracts";
+import { type AstrologyCalculation, type PlanetName, type VargaChart } from "./contracts";
 import { d1Links } from "./d1-links";
 import { walkPeriods } from "./dasha-interval";
-import { validVersionedResult } from "./validate-result";
+import { signChartIssue, signChildren, signTimeline, type SignPeriod } from "./sign-periods";
+export { SIGN_YEAR_DAYS as CHARA_YEAR_DAYS } from "./sign-periods";
 
 export const CHARA_METHOD = "chara-kn-rao-d1-lahiri-365.24219-two-levels-v1";
-export const CHARA_YEAR_DAYS = 365.24219;
-const YEAR = Math.round(CHARA_YEAR_DAYS * 86_400_000);
 const mod = (x: number) => (x % 12 + 12) % 12;
 
 // K.N. Rao, chapters 3 and 4. Order uses the ninth sign, years use the sign itself.
@@ -49,49 +48,22 @@ export function charaCycle(d1: VargaChart) {
   return { rising, direction, rows };
 }
 
-export type CharaPeriod = {
-  system: "chara"; sign: number; level: 0 | 1; start: string; end: string; ref: string;
-};
-
-function period(sign: number, level: 0 | 1, from: number, to: number): CharaPeriod {
-  const start = new Date(from).toISOString();
-  return { system: "chara", sign, level, start, end: new Date(to).toISOString(),
-    ref: `workshop/chara/v1/${level}/${sign}/${start}` };
-}
+export type CharaPeriod = SignPeriod<"chara">;
 
 export function charaChildren(parent: CharaPeriod) {
-  if (parent.level !== 0) return [];
-  const direction = orderDirection(parent.sign);
-  const start = Date.parse(parent.start), duration = Date.parse(parent.end) - start;
-  const boundary = (i: number) => start + Math.round(duration * i / 12);
-  return Array.from({ length: 12 }, (_, i) =>
-    period(mod(parent.sign + (i + 1) * direction), 1, boundary(i), boundary(i + 1)));
+  return signChildren(parent, 1, orderDirection(parent.sign));
 }
 
 export function charaDasha(chart: AstrologyCalculation) {
   const method = CHARA_METHOD;
-  if (chart.version !== ASTROLOGY_VERSION) return { method, status: "requires-v6" } as const;
-  const invalid = { method, status: "invalid" } as const;
-  try {
-    if (!Number.isFinite(Date.parse(chart.birth.utc)) || chart.birth.accuracy !== "exact" ||
-        chart.settings.ayanamsha !== "Lahiri" || !["mean", "true"].includes(chart.birth.nodes) ||
-        !validVersionedResult(chart, chart.birth)) return invalid;
-  } catch { return invalid; }
+  const issue = signChartIssue(chart);
+  if (issue) return { method, status: issue } as const;
   const cycle = charaCycle(chart.charts.D1);
-  if (!cycle) return invalid;
+  if (!cycle) return { method, status: "invalid" } as const;
   const basis = { method, ...cycle, nodes: chart.birth.nodes };
-  const periods: CharaPeriod[] = [];
-  let cursor = Date.parse(chart.birth.utc);
-  for (let pass = 0; pass < 2; pass++) {
-    for (const row of cycle.rows) {
-      if (row.years === null) return { ...basis, status: "tie" } as const;
-      const end = cursor + row.years * YEAR;
-      periods.push(period(row.sign, 0, cursor, end));
-      cursor = end;
-    }
-  }
-  return { ...basis, status: "available", birth: chart.birth.utc, periods,
-    cycleYears: (cursor - Date.parse(chart.birth.utc)) / (2 * YEAR) } as const;
+  const timeline = signTimeline("chara", chart.birth.utc, cycle.rows);
+  if (!timeline) return { ...basis, status: "tie" } as const;
+  return { ...basis, status: "available", ...timeline } as const;
 }
 
 export type CharaDasha = ReturnType<typeof charaDasha>;

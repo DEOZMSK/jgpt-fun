@@ -7,7 +7,7 @@ import {
   activeAt, eventInstants, LUNAR_METHODS, lunarOverlap, type LunarComparison, type LunarSegment,
 } from "../../../lib/astrology/lunar-bala";
 import type { TimingWindow } from "../../../lib/astrology/timing-comparison";
-import { charaPath } from "./CharaDashaView";
+import { signPath } from "./SignDashaView";
 import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import css from "./timing.module.css";
 
@@ -72,12 +72,14 @@ export function LunarReading({ row, locale }: { row: LunarSegment; locale: Astro
 function Periods({ w, utc, locale }: { w: TimingWindow; utc: string; locale: AstrologyLocale }) {
   const { t, name } = copy(locale);
   const signs = activeAt(w.chara ?? [],utc);
+  const d9 = activeAt(w.navamsha ?? [],utc);
   return <>{w.periods.map(p => <small key={p.system}>
     {p.system === "ashtottari" ? t("Ashtottari","Аштоттари") :
       p.system === "vimshottari" ? t("Vimshottari", "Вимшоттари") : t("Yogini", "Йогини")} · {" "}
     {activeAt(p.segments ?? [], utc)?.path.map(b => name(b.lord)).join(" / ") ?? t("unavailable", "нет данных")}
   </small>)}
-    <small>{t("Chara Dasha","Чара-даша")} · {signs ? charaPath(signs.path,locale) : t("unavailable","нет данных")}</small>
+    <small>{t("Chara Dasha","Чара-даша")} · {signs ? signPath(signs.path,locale) : t("unavailable","нет данных")}</small>
+    <small>{t("Navamsha Dasha","Навамша-даша")} · {d9 ? signPath(d9.path,locale) : t("unavailable","нет данных")}</small>
   </>;
 }
 

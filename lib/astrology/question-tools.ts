@@ -3,12 +3,10 @@ import { CLASSICAL, d1Links, type Lord } from "./d1-links";
 import { transitHouse } from "./transit-contract";
 import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v6";
+export const QUESTION_METHOD = "owner-d1-topics-v7";
 const charaName = /(?:^|\P{L})(?:ch?ara[\s-]*da[sś]h?[aā]|чара[\s-]*даш(?:а|и|у|е|ей)?)(?!\p{L})/u;
 const ashtottariName = /\ba(?:sh|s|ṣ)(?:t+|ṭ)ot+ar[iī](?!\p{L})|ашт+от+ар/iu;
-const pendingSystems = {
-  navamsha: /\bnavam[sś]h?a[\s-]*dasha|навамш[аи][\s-]*даш/u,
-};
+const navamshaName = /(?:^|\P{L})(?:nav[aā][mṃṁ][sś]h?a[\s-]*da[sś]h?[aā]|навамш[аиуе][\s-]*даш(?:а|и|у|е|ей)?)(?!\p{L})/u;
 const namedPlanets: Record<Lord, RegExp> = {
   Sun: /\bsun\b|солнц/u, Moon: /\bmoon\b|лун[аеуыой]/u, Mars: /\bmars\b|марс/u,
   Mercury: /\bmercury\b|меркур/u, Jupiter: /\bjupiter\b|юпитер/u,
@@ -80,10 +78,10 @@ export function questionTools(chart: VargaChart, question: string) {
     exchanges: d1.exchanges.filter(({ a, b }) => allExchanges || selected.has(a.house) || selected.has(b.house)),
     links: d1.links.filter(({ from, to }) => allPairs || (rulers.has(from) && rulers.has(to))),
     allExchanges, allPairs,
-    pending: (Object.keys(pendingSystems) as (keyof typeof pendingSystems)[]).filter(k => pendingSystems[k].test(q)),
     asksAshtottari: ashtottariName.test(q),
     asksChara: charaName.test(q),
-    needsTiming: charaName.test(q) || ashtottariName.test(q) || /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q)
+    asksNavamsha: navamshaName.test(q),
+    needsTiming: navamshaName.test(q) || charaName.test(q) || ashtottariName.test(q) || /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q)
       || /\b(?:(?:tara|chandra)[ -]?bala|nava[ -]?tara)|(?:тара|чандра)[ -]?бал|нава[ -]?тар/u.test(q),
   };
 }

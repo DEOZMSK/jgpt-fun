@@ -1,6 +1,6 @@
 # Two relocation windows in the owner workshop
 
-The profile `two-30-day-windows-six-months-v3` is read-only. Select a saved chart, then **Position readings → Planet and house strength → Compare dates**. The control starts on today's date in the event zone (initially Etc/UTC). Choose a city or enter the IANA zone directly. Editing a date pins it across zone changes. It does not parse a local date from a question or assume the birthplace is the destination.
+The profile `two-30-day-windows-six-months-v4` is read-only. Select a saved chart, then **Position readings → Planet and house strength → Compare dates**. The control starts on today's date in the event zone (initially Etc/UTC). Choose a city or enter the IANA zone directly. Editing a date pins it across zone changes. It does not parse a local date from a question or assume the birthplace is the destination.
 
 ## Coverage
 
@@ -10,7 +10,8 @@ The profile `two-30-day-windows-six-months-v3` is read-only. Select a saved char
 - Walk the saved Vimshottari and Yogini timelines independently. Use the existing dasha conventions, original period references and all four nested levels. An absent, inconsistent or insufficient timeline gives an unavailable system, never a zero-change result or a substituted system. A segment starts on the first instant of a new path. Simultaneous changes share one row. Counts per level measure changes in period identity, including resets on a parent boundary. They are not additive. A clipped continuation on the next window is not a change. At an exact split the transition belongs to the right side.
 - [Conditional Ashtottari](ashtottari.md) adds a third timeline only after the natal Rahu check. The owner sees the decision even on excluded charts. The event clock, lunar rows and period table use the same intervals. A repeated period lord is shown once with all its levels, natal house and links to the question.
 - [Chara Dasha](chara-dasha.md) is a separate two-level sign timeline. Original periods, local moments and transit rows refer to the same boundaries. Each distinct sign links to the selected D1 houses, arudhas and karakas directly and by rashi drishti.
-- `owner-d1-topics-v6` retains v2 house and ruler selection. The local selector also recognizes collective arudha and karaka requests, lunar timing terms, Ashtottari, Chara Dasha and the pending Navamsha Dasha. One event can match a selected house, its ruler, an unambiguous chara karaka or a named planet. Keep it once with all explanations. The optional filter only changes the display. This is an inspection aid, not a best-date score.
+- [Navamsha Dasha](navamsha-dasha.md) uses two levels of D9 signs with selected D9 houses, arudhas and D1 roles located in D9. A shared Chara and Navamsha boundary is a single instant.
+- `owner-d1-topics-v7` retains v2 house and ruler selection. The local selector also recognizes collective arudha and karaka requests, lunar timing terms, Ashtottari, Chara Dasha and Navamsha Dasha. One event can match a selected house, its ruler, an unambiguous chara karaka or a named planet. Keep it once with all explanations. The optional filter only changes the display. This is an inspection aid, not a best-date score.
 
 ## Local moments and lunar rules
 
@@ -38,6 +39,6 @@ The original UTC range contains 209 star changes and 14 phase changes. The merge
 
 ## Status
 
-The owner can review bhava and graha arudhas and the eight chara karakas. Navamsha Dasha is pending a distinct method profile. A D9 chart is not a Navamsha Dasha timeline. Do not treat chara karakas as a Chara Dasha calculation. Each new system needs a convention, applicability rule, independent reference examples, boundary tests and an explicit unavailable state.
+The owner can review bhava and graha arudhas and the eight chara karakas. The question selector distinguishes a request for D9 from one for Navamsha Dasha and a request for chara karakas from one for Chara Dasha. Each new system needs a convention, applicability rule, independent reference examples, boundary tests and an explicit unavailable state.
 
 No owner question, new timing report or synthetic result is written to customer chat or storage. Existing chart versions and archived answers are unchanged. Model use requires separate evidence validation.

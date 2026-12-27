@@ -55,7 +55,7 @@ function QuestionReport({ result, locale }: Props) {
     </button>
     <div aria-live="polite">
       {topics.length > 0 && <p><strong>{topics.map(k => labels[k]).join(" · ")}</strong></p>}
-      {!overview && !showExchanges && !paka && !links.length && !karakas.length && !needsTiming && !report.pending.length && !report.focus.planets.length && !report.focus.houses.length &&
+      {!overview && !showExchanges && !paka && !links.length && !karakas.length && !needsTiming && !report.focus.planets.length && !report.focus.houses.length &&
         <p>{t("No matching D1 tools. Try career, home, money, partner, education or identity.",
           "Нет подходящих правил D1. Попробуй работу, жильё, доход, отношения, учёбу или характер.")}</p>}
       {needsTiming && <p>{t("For timing, confirm the date and time zone below. D1 alone does not establish dates.",

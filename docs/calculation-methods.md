@@ -32,12 +32,12 @@ aggregate strength. See P.V.R. Narasimha Rao, [tables 7–8](https://www.vedicas
 [section 7.3.5](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=83)
 and [the exchange example](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=143).
 
-`owner-d1-topics-v6` is a local bilingual keyword experiment. It maps work
+`owner-d1-topics-v7` is a local bilingual keyword experiment. It maps work
 to 10/AmK, home to 4, income to 2, partnership to 7/12/DK, education to 4/5
 and self to 1/AK. It selects the associated bhava arudhas, exchanges involving
 selected houses and directed links among distinct rulers. Arudha co-lords and
 karaka ties keep their original conventions. Timing requires a separate check.
-Nava Tara, Tara Bala, Chandra Bala, Ashtottari and Chara Dasha queries also prompt for event timing.
+Nava Tara, Tara Bala, Chandra Bala, Ashtottari, Chara Dasha and Navamsha Dasha queries also prompt for event timing.
 This mapping is a product hypothesis. No question, result or flag is persisted,
 forwarded to the public chat or sent to a model. No historical replay changes.
 
@@ -48,5 +48,6 @@ measures and the handling of overlapping evidence.
 The [owner timing comparison](timing-comparison.md) applies those roles to two
 30-day windows and the intervening dates. [Ashtottari](ashtottari.md) adds
 a conditional third planetary timeline. [Chara Dasha](chara-dasha.md) uses two
-levels of D1 signs and a separate co-lord algorithm. No new dasha school is implied by D9
-or by chara karaka analysis.
+levels of D1 signs and a separate co-lord algorithm. [Navamsha Dasha](navamsha-dasha.md)
+uses two levels of D9 signs with seven classical rulers. Each timeline is distinct
+from the underlying chart and natal chara karaka ranks.

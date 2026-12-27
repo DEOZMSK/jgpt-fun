@@ -2,6 +2,8 @@ import { DateTime, IANAZone } from "luxon";
 import type { AstrologyCalculation, DashaPeriod, DashaSystem, PlanetName } from "./contracts";
 import { ashtottari, ashtottariInterval, type AshtottariPeriod } from "./ashtottari";
 import { charaDasha, charaInterval, type CharaPeriod } from "./chara-dasha";
+import { navamshaDasha, navamshaInterval, type NavamshaDasha, type NavamshaPeriod } from "./navamsha-dasha";
+import type { SignPeriod } from "./sign-periods";
 import { rashiAspectSigns } from "./aspects";
 import { d1Links } from "./d1-links";
 import { nakshatraAt } from "./jyotish";
@@ -12,7 +14,7 @@ import { motionAt, type Motion } from "./transit-events";
 import { validYearTransits } from "./validate-year-transits";
 import { type YearTransitInput, type YearTransitResult } from "./year-transit-contract";
 
-export const TIMING_METHOD = "two-30-day-windows-six-months-v3";
+export const TIMING_METHOD = "two-30-day-windows-six-months-v4";
 export const SYSTEMS = ["vimshottari", "yogini"] as const;
 export type TimingSystem = DashaSystem | "ashtottari";
 type TimingSegment = DashaSegment<DashaPeriod | AshtottariPeriod>;
@@ -75,15 +77,21 @@ function annualSequence(requests: YearTransitInput[], years: YearTransitResult[]
 
 // Retain changes exactly at a split in the window to its right. A clipped
 // continuation is an opening snapshot, never another transition.
-export function segmentSlice<S extends TimingSegment | DashaSegment<CharaPeriod>>(full: S[], { start, end }: Bounds) {
+export function segmentSlice<S extends TimingSegment | DashaSegment<SignPeriod>>(full: S[], { start, end }: Bounds) {
   return full.filter(s => s.start < end && s.end > start).map(s => ({
     ...s, start: s.start < start ? start : s.start, end: s.end > end ? end : s.end,
     changed: s.start < start ? [] : s.changed,
   }));
 }
 
-export function changeCounts(rows: (TimingSegment | DashaSegment<CharaPeriod>)[]) {
+export function changeCounts(rows: (TimingSegment | DashaSegment<SignPeriod>)[]) {
   return (rows[0]?.path ?? []).map((_, level) => rows.filter(s => s.changed.includes(level)).length);
+}
+
+/** Shared instants are counted once, even if both levels change. */
+export function sharedSignChanges(w: Pick<TimingWindow, "chara" | "navamsha">) {
+  const changes = new Set(w.chara?.filter(s => s.changed.length).map(s => s.start));
+  return w.navamsha?.filter(s => s.changed.length && changes.has(s.start)).map(s => s.start) ?? [];
 }
 
 export function compareTiming(result: AstrologyCalculation, date: string, zone: string, years: YearTransitResult[]) {
@@ -97,14 +105,17 @@ export function compareTiming(result: AstrologyCalculation, date: string, zone: 
   const events = annualSequence(plan.requests, years);
   const conditional = ashtottari(result);
   const chara = charaDasha(result);
+  const navamsha = navamshaDasha(result);
   // Include a genuine transition at the left edge, never a clipped continuation.
-  function markOpening(rows: TimingSegment[] | DashaSegment<CharaPeriod>[] | null) {
+  function markOpening(rows: TimingSegment[] | DashaSegment<SignPeriod>[] | null) {
     if (rows?.length && plan.start > result.birth.utc) {
       rows[0].changed = rows[0].path.flatMap((p, i) => p.start === plan.start ? [i] : []);
     }
   }
   const signs = charaInterval(chara, plan.start, plan.end);
+  const divisional = navamshaInterval(navamsha, plan.start, plan.end);
   markOpening(signs);
+  markOpening(divisional);
   const selected: TimingSystem[] = [...SYSTEMS];
   if (conditional.status === "applicable") selected.push("ashtottari");
   const timelines = selected.map(system => {
@@ -126,9 +137,10 @@ export function compareTiming(result: AstrologyCalculation, date: string, zone: 
     });
     const transits = events.filter(e => e.at.utc >= bounds.start && e.at.utc < bounds.end)
       .map(e => ({ ...e, ...house(e.toSign), previousHouse: house(e.fromSign).fromLagna }));
-    return { ...bounds, opening, periods, transits, chara: signs && segmentSlice(signs, bounds) };
+    return { ...bounds, opening, periods, transits, chara: signs && segmentSlice(signs, bounds),
+      navamsha: divisional && segmentSlice(divisional, bounds) };
   });
-  return { method: TIMING_METHOD, date, zone, nodes: plan.nodes, version: result.version, ashtottari: conditional, chara,
+  return { method: TIMING_METHOD, date, zone, nodes: plan.nodes, version: result.version, ashtottari: conditional, chara, navamsha,
     natalMoon: { sign: moon, nakshatra: nakshatraAt(natalMoon.longitude).index },
     transitMethod: years[0].method, engine: years[0].engineVersion, windows };
 }
@@ -137,17 +149,33 @@ export type TimingComparison = ReturnType<typeof compareTiming>;
 export type TimingWindow = TimingComparison["windows"][number];
 export type TimingQuestion = NonNullable<ReturnType<typeof questionTools>>;
 
-/** Group selected D1 factors by sign. Occupancy and rashi drishti are distinct relations. */
+type D9 = Extract<NavamshaDasha, { status: "available" }>;
+
 export function charaLinks(path: CharaPeriod[], question: TimingQuestion) {
+  return signLinks(path, question);
+}
+
+export function navamshaLinks(path: NavamshaPeriod[], question: TimingQuestion, d9: D9) {
+  return signLinks(path, question, d9);
+}
+
+// Keep the question's house numbers and D1 role assignments, locate each factor
+// in the active chart. Never reuse D1 signs for D9 or count the same sign twice.
+function signLinks(path: SignPeriod[], question: TimingQuestion, d9?: D9) {
+  const rising = d9?.rising ?? question.d1.rising;
+  const selected = new Set(question.houses.map(h => h.number));
+  const arudhaRows = d9 ? d9.arudhas.filter(a => selected.has(a.house)) : question.arudhas;
   return [...new Set(path.map(p => p.sign))].map(sign => {
     const contacts = [sign, ...rashiAspectSigns(sign)].map(target => {
-      const house = question.houses.find(h => h.sign === target)?.number;
-      const arudhas = question.arudhas.filter(a => a.sign === target).map(a => a.label);
-      const karakas = question.karakas.filter(k => k.status === "assigned" && k.planets[0].sign === target)
+      const number = transitHouse(target, rising);
+      const house = selected.has(number) ? number : undefined;
+      const arudhas = arudhaRows.filter(a => a.sign === target).map(a => a.label);
+      const karakas = question.karakas.filter(k => k.status === "assigned" &&
+        (d9 ? d9.planets.find(p => p.name === k.planets[0].name)?.sign : k.planets[0].sign) === target)
         .map(k => ({ role: k.role, name: k.planets[0].name }));
       return { target, house, arudhas, karakas };
     });
-    return { sign, house: transitHouse(sign, question.d1.rising), contacts,
+    return { sign, house: transitHouse(sign, rising), contacts,
       levels: path.filter(p => p.sign === sign).map(p => p.level + 1) };
   });
 }
