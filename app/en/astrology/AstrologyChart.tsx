@@ -35,7 +35,7 @@ function AstrologyChartView({ chart, varga, southern, locale, referenceSign, ove
     </text>);
   }
   return <svg viewBox="-1 -1 402 402" className={styles.chart} role="img" aria-label={locale === "ru" ? `${varga}, ${southern ? "южный" : "северный"} стиль, асцендент ${astrologyName(SIGNS[ascendantSign], locale)}. Положения доступны в таблице.` : `${varga} ${southern ? "South" : "North"} Indian chart, ascendant ${SIGNS[ascendantSign]}. Full positions are in the table.`}>
-    <title>{varga} — {southern ? "fixed signs" : "fixed houses"}</title>
+    <title>{`${varga} — ${southern ? "fixed signs" : "fixed houses"}`}</title>
     <desc>{locale === "ru" ? "Стрелка вверх — экзальтация, вниз — падение, подчёркивание — свой знак. Звёздочка — сожжение по D1. В тесных ячейках отметки доступны в подсказках и таблице." : "Up arrow: exaltation; down arrow: debilitation; underline: own sign; asterisk: D1 combustion. In dense cells, indicators remain in tooltips and the table."}</desc>
     {overlay && <desc>{overlay.mode === "transits" ? (locale === "ru" ? "Зелёные — транзитные планеты." : "Green: transit planets.") : (locale === "ru" ? "Серые — аспекты планет." : "Grey: planetary aspects.")} {overlay.markers.map(p => `${astrologyName(p.name, locale)}: ${astrologyName(SIGNS[p.sign], locale)}`).join("; ")}</desc>}
     {southern ? <>

@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SIGNS, type AstrologyCalculation } from "../../../lib/astrology/contracts";
 import { ashtottari } from "../../../lib/astrology/ashtottari";
 import { AshtottariSummary } from "./AshtottariView";
+import { charaDasha, CHARA_METHOD } from "../../../lib/astrology/chara-dasha";
+import { CharaContacts, charaPath, CharaSummary } from "./CharaDashaView";
 import { DASHA_LEVELS } from "../../../lib/astrology/dasha";
 import { changeCounts, eventLinks, loadTiming, periodLinks, TimingError, type TimingComparison, type TimingQuestion, type TimingSystem, type TimingWindow } from "../../../lib/astrology/timing-comparison";
 import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
@@ -16,7 +18,7 @@ import css from "./timing.module.css";
 
 type Props = { locale: AstrologyLocale; question: TimingQuestion };
 type View = Props & { report: TimingComparison; lunar: LunarComparison | null };
-const unavailable = { chara: ["Chara", "Чара"], navamsha: ["Navamsha", "Навамша"] };
+const unavailable = { navamsha: ["Navamsha", "Навамша"] };
 
 function labels(locale: AstrologyLocale, zone: string) {
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
@@ -58,6 +60,13 @@ function WindowSummary({ w, title, locale, zone, lunar, question }: Props & { w:
         </div>}
       </> : <span>{t("Incomplete timeline", "Шкала не покрывает период")}</span>}
     </div>)}
+    <div><small>{t("Chara Dasha · signs", "Чара-даша · знаки")}</small>
+      {w.chara?.length ? <>
+        <b>{charaPath(w.chara[0].path,locale)}</b>
+        <span>{t("Major / sub changes", "Смены маха / антар")} · {changeCounts(w.chara).join(" / ")}</span>
+        <CharaContacts path={w.chara[0].path} question={question} locale={locale} />
+      </> : t("Timeline unavailable", "Шкала недоступна")}
+    </div>
     <div><small>{t("Ingresses / stations", "Смены знака / развороты")}</small>
       <b>{w.transits.length - stations} / {stations}</b>
     </div>
@@ -105,6 +114,21 @@ export function TimingBreakdown({ w, locale, zone, question, lunar }: Props & { 
       </> : <p>{t("Missing or inconsistent periods. Check the saved chart and dates.", "Данных на весь срок нет. Проверь даты и сохранённую карту.")}</p>}
     </details>)}
     <details>
+      <summary>{t("Chara Dasha", "Чара-даша")} · {w.chara ? changeCounts(w.chara).join(" / ") : "—"}</summary>
+      <small>{CHARA_METHOD}</small>
+      {w.chara ? <ol className={css.list}>{w.chara.map(s => <li key={s.start}>
+        <div>{stamp(s.start)}<br/>{t("until", "до")} {stamp(s.end)}</div>
+        <div><strong>{charaPath(s.path,locale)}</strong>
+          <small>{s.changed.length ? s.changed.map(i=>name(DASHA_LEVELS[i])).join(" · ") : t("Opening period","На начало интервала")}</small>
+          <CharaContacts path={s.path} question={question} locale={locale} />
+          <details><summary>{t("Original periods","Исходные периоды")}</summary>
+            {lunar && <LunarReading row={activeAt(lunar,s.start)!} locale={locale} />}
+            {s.path.map(p => <p key={p.ref}><b>{sign(p.sign)}</b> · {stamp(p.start)} – {stamp(p.end)}<small>{p.ref}</small></p>)}
+          </details>
+        </div>
+      </li>)}</ol> : <p>{t("Check the chart and the two-cycle date range.", "Проверь карту и границы двух циклов.")}</p>}
+    </details>
+    <details>
       <summary>{t("Transit events", "Транзитные события")} · {rows.length}</summary>
       <p>{t("A link marks a selected house, its ruler, a named planet or an assigned karaka. One event can have several links.",
         "Отмечены выбранные дома, их управители, указанные планеты и назначенные караки. У одного события может быть несколько связей.")}</p>
@@ -123,6 +147,7 @@ export function TimingBreakdown({ w, locale, zone, question, lunar }: Props & { 
             <details><summary>{lunar ? t("Periods and Moon at this instant", "Даши и Луна в этот момент") : t("Periods at this instant", "Даши в этот момент")}</summary>
               {w.periods.map(p => <p key={p.system}>{system(p.system)} · {path(p.segments?.find(s =>
                 s.start <= e.at.utc && e.at.utc < s.end)?.path ?? []) || "—"}</p>)}
+              <p>{t("Chara Dasha","Чара-даша")} · {charaPath(activeAt(w.chara ?? [],e.at.utc)?.path ?? [],locale) || "—"}</p>
               {lunar && <LunarReading row={activeAt(lunar, e.at.utc)!} locale={locale} />}
               <small>{e.at.utc} · {e.ref}</small>
             </details>
@@ -137,6 +162,7 @@ export function TimingResults({ report, locale, question, lunar }: View) {
   const titles = [t("First 30 days", "Первые 30 дней"), t("Between the two windows", "Между интервалами"), t("Six months later", "Через полгода")];
   return <div className={css.results} data-method={report.method}>
     <AshtottariSummary analysis={report.ashtottari} locale={locale} />
+    <CharaSummary analysis={report.chara} locale={locale} />
     <p>{report.zone} · {t("Start dates included. Each range ends after the last date shown.", "Указаны местные даты включительно.")}
       {" "}{t("Opening major / subperiod. Changes by level", "В начале указаны махадаша и антардаша. Смены по уровням")} · {DASHA_LEVELS.map(name).join(" / ")}.</p>
     {lunar ? <>
@@ -165,6 +191,7 @@ export function TimingPanel({ result, locale, question }: Props & { result: Astr
   const [report, setReport] = useState<TimingComparison | null>(null);
   const [lunar, setLunar] = useState<LunarComparison | null>(null);
   const requested = useMemo(() => question.asksAshtottari ? ashtottari(result) : null, [result, question.asksAshtottari]);
+  const requestedChara = useMemo(() => question.asksChara ? charaDasha(result) : null, [result, question.asksChara]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -204,6 +231,7 @@ export function TimingPanel({ result, locale, question }: Props & { result: Astr
   }
   return <section className={css.panel}>
     {requested && !report && <AshtottariSummary analysis={requested} locale={locale} />}
+    {requestedChara && !report && <CharaSummary analysis={requestedChara} locale={locale} />}
     {question.pending.length > 0 && <p role="status">{question.pending.map(s => unavailable[s][locale === "ru" ? 1 : 0]).join(", ")}
       {" · "}{t("Planned. No periods have been calculated for these methods.", "В плане. Периоды этих систем пока не рассчитываются.")}</p>}
     <details>
@@ -226,8 +254,8 @@ export function TimingPanel({ result, locale, question }: Props & { result: Astr
       <summary>{t("Available and planned methods", "Какие методы работают и что в плане")}</summary>
       <p>{t("Available here · Vimshottari and Yogini, sign changes and stations, Nava Tara, Tara Bala and Chandra Bala. The Arudhas and Karakas panels show house and planetary arudhas and eight chara karakas.",
         "В сравнении работают Вимшоттари, Йогини, смены знаков и развороты, Нава-тара, Тара-бала и Чандра-бала. В «Анализе арудх» есть арудхи домов и планет. В «Анализе карак» — восемь чара-карак.")}</p>
-      <p>{t("Ashtottari is added after checking Rahu against the rising sign and its lord. Chara Dasha and Navamsha Dasha remain separate planned methods.",
-        "Аштоттари добавляется после проверки Раху относительно лагны и её управителя. Чара-даша и Навамша-даша остаются в очереди.")}</p>
+      <p>{t("Ashtottari requires the Rahu check. Chara Dasha follows signs and shows two levels. Navamsha Dasha is planned.",
+        "Аштоттари требует проверки Раху. Чара-даша показывает два уровня периодов знаков. Навамша-даша в плане.")}</p>
       <p>{t("This comparison is for owner review only. It does not send a question to the chat.",
         "Сравнение предназначено для проверки владельцем. Вопрос и результаты не отправляются в чат.")}</p>
     </details>

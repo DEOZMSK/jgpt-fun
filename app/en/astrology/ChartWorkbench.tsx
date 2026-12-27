@@ -12,6 +12,7 @@ import { AstrologyChart, PLANET_SHORT, degreeLabel } from "./AstrologyChart";
 import { ChartFactsTable } from "./ChartFactsTable";
 import { DashaBasisDetails } from "./CalculationProfiles";
 import { AshtottariView } from "./AshtottariView";
+import { CharaDashaView } from "./CharaDashaView";
 import { ToolMenu } from "./ToolMenu";
 import { BirthPanchangaView } from "./BirthPanchangaView";
 import { RashiOverlays } from "./RashiOverlays";
@@ -45,7 +46,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
   const n = (name: string) => astrologyName(name, locale);
   const result = calculation?.kind === "astrology" ? calculation.result : null;
   const current = result && "dashas" in result ? result : null;
-  const panel = ["transits", "navamsha-dasha", "chara-dasha"].includes(data.ui.workbench.panel) ? "panchanga" : data.ui.workbench.panel;
+  const panel = ["transits", "navamsha-dasha"].includes(data.ui.workbench.panel) ? "panchanga" : data.ui.workbench.panel;
   const system = current ? data.ui.dashaSystem : "vimshottari";
   const showAshtottari = panel === "periods" && !!result && researchId !== null && researchId === calculation?.id;
   const select = (value: ChartPanel) => { setResearchId(null); act({ type: "select-panel", panel: value }); };
@@ -64,7 +65,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
     act({ type: "select-dasha-system", system: value });
   };
   const needsNatal = !["month-panchanga", "year-transits", "lunar-forecast"].includes(panel);
-  const known = ["vargas", "panchanga", "periods", "ashtakavarga", "aspects", "month-panchanga", "transits", "year-transits", "sade-sati", "karakas", "arudhas", "readings"];
+  const known = ["vargas", "panchanga", "periods", "chara-dasha", "ashtakavarga", "aspects", "month-panchanga", "transits", "year-transits", "sade-sati", "karakas", "arudhas", "readings"];
   const names: Partial<Record<ChartPanel, string>> = Object.fromEntries([...ANALYSIS_TOOLS, ...FORECAST_TOOLS].map(item => [item.panel, item[locale]]));
   const calculatedDate = calculation?.kind === "astrology" ? birthDisplay(calculation.input, locale).date : null;
   const outdated = calculation ? isOutdated(calculation, data) : false;
@@ -95,8 +96,9 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
       <button type="button" aria-pressed={panel === "periods" && !showAshtottari && system === "vimshottari"} onClick={() => chooseSystem("vimshottari")}>{t("Vimshottari Dasha", "Вимшоттари Даша")}</button>
       <button type="button" aria-pressed={panel === "periods" && !showAshtottari && system === "yogini"} onClick={() => chooseSystem("yogini")}>{t("Yogini Dasha", "Йогини Даша")}</button>
       <button type="button" aria-pressed={showAshtottari} onClick={() => chooseSystem("ashtottari")}>{t("Ashtottari Dasha", "Аштоттари-даша")}</button>
+      <button type="button" aria-pressed={panel === "chara-dasha"} onClick={() => select("chara-dasha")}>{t("Chara Dasha", "Чара-даша")}</button>
     </nav>
-    <div className={styles.referenceContent} data-workspace-target={panel === "periods" ? "periods" : panel === "vargas" ? "varga" : undefined} tabIndex={-1}>
+    <div className={styles.referenceContent} data-workspace-target={panel === "periods" || panel === "chara-dasha" ? "periods" : panel === "vargas" ? "varga" : undefined} tabIndex={-1}>
       {!result && needsNatal ? <section className={styles.pendingTool} role="status">
         <h2>{t("Calculate a birth chart to open the tools", "Рассчитай карту рождения, чтобы открыть инструменты")}</h2>
         <p>{data.ui.selectedProfileId ? t("This record contains birth details only. One calculation fills Rashi, all 20 charts, planetary positions and the available periods.", "В этой записи пока только данные рождения. Один расчёт заполнит Раши, все 20 карт, положения планет и доступные периоды.") : t("Choose a saved person in My charts or enter birth details. The tools will use that person's calculation.", "Выбери сохранённого человека в «Моих картах» или введи данные рождения. Инструменты используют расчёт выбранного человека.")}</p>
@@ -127,6 +129,7 @@ export function ChartWorkbench({ busy, calculation, data, locale, act, onPrepare
         <PlanetChakras result={result} locale={locale} />
       </div><details className={styles.details}><summary>{t("Birth panchanga", "Панчанга рождения")}</summary>{result ? <BirthPanchangaView result={result} locale={locale} /> : empty}</details></>}
       {showAshtottari && <AshtottariView key={calculation?.id} result={result} locale={locale} />}
+      {panel === "chara-dasha" && result && <CharaDashaView key={calculation?.id} result={result} locale={locale} />}
       {panel === "periods" && !showAshtottari && (() => {
         const periods = result ? calculationPeriods(result, system) : [];
         const maha = periods.find(p => periodKey(p) === data.ui.workbench.maha[system]) ?? periods[0];

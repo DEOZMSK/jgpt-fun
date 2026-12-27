@@ -1,7 +1,7 @@
 import { LEGACY_ASTROLOGY_VERSION, type AstrologyCalculation, type DashaPeriod, type DashaSystem } from "./contracts";
 import { calculationPeriods, DASHA_LEVELS, DASHA_RULES, dashaChildren, dashaRef } from "./dasha";
 
-type Span = Pick<DashaPeriod, "start" | "end" | "level" | "lord" | "ref">;
+type Span = Pick<DashaPeriod, "start" | "end" | "level" | "ref">;
 export type DashaSegment<P extends Span = DashaPeriod> = { start: string; end: string; path: P[]; changed: number[] };
 
 const day = 86_400_000;
@@ -49,7 +49,7 @@ export function dashaInterval(result: AstrologyCalculation, system: DashaSystem,
 /** Traverse validated roots without changing the saved period format or selecting
  * a default system. Clip segment bounds only. Changes at one instant share a row. */
 export function walkPeriods<P extends Span>(birth: string, start: string, end: string, periods: readonly P[],
-  children: (p: P) => readonly P[]): DashaSegment<P>[] | null {
+  children: (p: P) => readonly P[], depth: 2 | 4 = DASHA_LEVELS.length): DashaSegment<P>[] | null {
   const from = instant(start), to = instant(end);
   if (!(from >= instant(birth) && from < to) || to - from > 370 * day) return null;
   const segments: DashaSegment<P>[] = [];
@@ -59,12 +59,12 @@ export function walkPeriods<P extends Span>(birth: string, start: string, end: s
     const path: P[] = [], changed: number[] = [];
     const previous = segments.at(-1);
     let level = periods;
-    for (let i = 0; i < DASHA_LEVELS.length; i++) {
+    for (let i = 0; i < depth; i++) {
       const p = level.find(item => Date.parse(item.start) <= at && at < Date.parse(item.end));
       if (!p?.ref || p.level !== i) return null;
       path.push(p);
       if (previous && previous.path[i].ref !== p.ref) changed.push(i);
-      if (i + 1 < DASHA_LEVELS.length) level = children(p);
+      if (i + 1 < depth) level = children(p);
     }
     const next = Math.min(to, Date.parse(path[path.length - 1].end));
     if (!(next > at)) return null;
