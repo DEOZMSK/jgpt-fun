@@ -51,7 +51,7 @@ export type TajikaPair = ReturnType<typeof link>;
 
 /** The chart was validated by readMunthaYears. Only seven moving bodies
  * participate. Rebuild in canonical order so every pair appears once. */
-export function tajikaAspects(year: SolarYear) {
+export function tajikaAspects<T extends Pick<SolarYear,"start"|"end"|"planets">>(year:T) {
   if (!Array.isArray(year.planets)) return null;
   const bodies:Body[] = [];
   for (const name of CLASSICAL) {

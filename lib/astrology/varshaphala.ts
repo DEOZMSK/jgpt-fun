@@ -2,10 +2,11 @@ import { AstrologyInputError, type AstrologyCalculation, type PlanetPosition } f
 import { CLASSICAL, d1Links } from "./d1-links";
 import { nakshatraAt, normalizeDegrees } from "./jyotish";
 import { signChartIssue } from "./sign-periods";
+import { validContacts, type ReturnContacts } from "./tajika-contact";
 import { transitHouse } from "./transit-contract";
 import { VARGA_METHODS } from "./varga-methods";
 
-export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v2";
+export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v3";
 export const SIDEREAL_YEAR_DAYS = 365.25636; // For seeding and identifying crossings only.
 export type Site = { latitude: number; longitude: number };
 export type Bounds = { start: string; end: string };
@@ -14,6 +15,7 @@ export type ReturnLight = { sunrise: string; sunset: string };
 export type SolarYear = Bounds & {
   ascendant: number; planets: readonly PlanetPosition[]; ayanamshaDegrees: number;
   light: ReturnLight | null;
+  contacts: ReturnContacts;
 };
 export type Varshaphala = {
   method: typeof VARSHA_METHOD; engineVersion: string; input: VarshaInput; years: SolarYear[];
@@ -71,7 +73,7 @@ export function validVarshaphala(raw: unknown, input: VarshaInput, engine: strin
   if (!fields(echoed,[...keys]) || !keys.every(k => echoed[k] === input[k])) return false;
   let cursor = input.start;
   for (const y of raw.years) {
-    if (!fields(y,["start","end","ascendant","ayanamshaDegrees","planets","light"]) ||
+    if (!fields(y,["start","end","ascendant","ayanamshaDegrees","planets","light","contacts"]) ||
         !utc(y.start) || !utc(y.end) || y.start > cursor || y.end <= cursor || y.start >= input.end ||
         (y.light!==null && !returnPhase(y.start,y.light)) ||
         (cursor !== input.start && y.start !== cursor) || !angle(y.ascendant) ||
@@ -85,6 +87,7 @@ export function validVarshaphala(raw: unknown, input: VarshaInput, engine: strin
       const star = nakshatraAt(p.longitude);
       if (p.nakshatra !== star.name || p.pada !== star.pada) return false;
     }
+    if (!validContacts(y.contacts,{start:y.start,end:y.end,planets:y.planets})) return false;
     const error = solarError(y.planets[0].longitude,input.sun);
     if (error < 0 || error > 2e-8 || Math.abs(solarError(y.planets[8].longitude,y.planets[7].longitude + 180)) > 1e-8) return false;
     cursor = y.end;

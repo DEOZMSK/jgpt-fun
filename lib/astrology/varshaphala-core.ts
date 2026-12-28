@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import * as sweph from "sweph";
 import { solarEvents, utcToJulianDays } from "./panchanga-core";
 import { lahiriMotion, lahiriPositions } from "./positions-core";
+import { returnContacts } from "./tajika-contact-core";
 import { initializeEngine } from "./swiss-runtime";
 import {
   SIDEREAL_YEAR_DAYS, VARSHA_METHOD, normalizeVarshaInput, returnPhase, solarError, validVarshaphala,
@@ -75,7 +76,8 @@ export function calculateVarshaphala(raw: unknown): Varshaphala {
     const next = i === 0 && nearest > start ? nearest : crossing(cursor + YEAR,offset);
     const [jdTT,jdUT1] = julian(cursor);
     const positions = lahiriPositions({jdTT,jdUT1},input);
-    years.push({start:iso(cursor),end:iso(next),light:lightAtReturn(cursor,jdUT1,input),...positions});
+    const chart={start:iso(cursor),end:iso(next),light:lightAtReturn(cursor,jdUT1,input),...positions};
+    years.push({...chart,contacts:returnContacts(chart)});
     cursor = next;
   }
   const result = { method: VARSHA_METHOD, input, engineVersion: sweph.version(), years } as const;
