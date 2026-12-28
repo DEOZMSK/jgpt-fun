@@ -39,6 +39,18 @@ The second owner-only POST carries the solar target, first ruler index, elapsed 
 
 In [Rao example 122](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=408), 21 years and the printed natal Moon at 29°28′ Sagittarius give Rahu with 42.66° remaining. Adding 42.66 ordinary days to the return lands on July 14, 1993, the listed date. The stated solar arc crosses on July 16 in India. Using the engine Moon yields 42.69528° and also July 16. July 24 falls in Jupiter in both readings. No date offset was applied. This discrepancy and the split-parent subperiod convention still require a matching external reference. Do not infer event certainty from agreement between related clocks.
 
+## Patyayini Dasha
+
+The research profile `patyayini-lahiri-return-interval-v1` derives two levels locally from each validated solar return. It adds no API, natal settings, saved fields or model input.
+
+- Sort the annual longitudes modulo 30° for the seven classical planets and the ascendant. Lagna has its own period. Exclude nodes and retain the raw longitude of retrograde planets. Changing the return site changes Lagna and may change the entire ordering.
+- Following [Rao §30.2](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=410), subtract each preceding position, starting at zero. Divide each difference by the largest position to get its share. Subdivide each major period with the same shares in cyclic order starting with that period's lord. There is no natal balance.
+- A first position of zero has no time. Equal in-sign positions within floating-point noise (2 × machine epsilon × 360°) leave the order unresolved. Suppress that year's Patyayini and any combined summary that requires it. Keep the annual chart and Mudda. Round cumulative boundaries to milliseconds, skip empty intervals and assign each boundary to the incoming period.
+- The primary clock scales elapsed UTC time between successive exact returns. This is a workshop convention. The separate reference clock uses Rao's fixed 365.2425 days from the same start. Check each snapshot against this reference. Stop at its end if it finishes first and always recalculate at the next return. Neither clock measures degrees of solar motion.
+- Compare only the primary clock against Mudda. Require complete coverage of both scales, split at every boundary and measure elapsed time. Major, subperiod, exact pair and any common lord are overlapping categories. A lord shared across levels is insufficient for an exact match. A repeated lord within a pair counts once. Agreement measures neither likelihood nor independent evidence.
+
+[Table 75](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=411) provides the rounded angles and period order. The test checks all eight durations at the printed precision and the Mercury period on July 24, 1993. The Sun subperiod is an independent arithmetic check of the stated rule. The Swiss calculation of example 122 reproduces the order and Mercury period with different input angles. No offset or rounding to the textbook was applied.
+
 ## Evidence and limits
 
 The test suite checks both synthetic relocation charts, a leap-day birth, a sub-second split, zero degrees, opposite phase, alternating nodes, site changes and malformed data. It compares TT roots with Swiss `solcross`, a second algorithm on the same ephemeris. In the textbook example the workshop gives 04:41:12.345 IST on 8 March 2000, about 8.7 seconds before the published 04:41:21. The starting solar longitudes also differ. No calibration offset was applied. Independent agreement to the second remains unverified.

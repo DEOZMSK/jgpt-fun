@@ -3,10 +3,11 @@ import { CLASSICAL, d1Links, type Lord } from "./d1-links";
 import { transitHouse } from "./transit-contract";
 import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v10";
+export const QUESTION_METHOD = "owner-d1-topics-v11";
 const annualName = /\b(?:var[sṣ]h?[aā]ph?al[aā]?|solar[ -]return|annual chart)\b|варша[ -]?пхал|солнечн[а-я]* возвращени|возвращени[а-я]* солнца|годов[а-я]* карт[ауые]/u;
 const munthaName = /(?:^|\P{L})(?:munth(?:[aā]|e[śs]h?[aā]?)|мунтх(?:[аиуе]|ой|еш[аиуе]?|ешей|ешем))(?!\p{L})/u;
 const muddaName = /(?:^|\P{L})(?:muddh?[aā](?:[ -]?da[sś]h?[aā])?|var[sṣ]h?[aā][ -]?vi[mṃṁ][sś]h?ottar[iī]|муддх?[ауые](?:[ -]?даш[аиуе])?|варша[ -]?вимшоттари)(?!\p{L})/u;
+const patyayiniName = /(?:^|\P{L})(?:p[aā]t(?:iy?|y)[aā]y?in[iī]|пат(?:ь?я|йа)й?ини)(?!\p{L})/u;
 const charaName = /(?:^|\P{L})(?:ch?ara[\s-]*da[sś]h?[aā]|чара[\s-]*даш(?:а|и|у|е|ей)?)(?!\p{L})/u;
 const ashtottariName = /\ba(?:sh|s|ṣ)(?:t+|ṭ)ot+ar[iī](?!\p{L})|ашт+от+ар/iu;
 const navamshaName = /(?:^|\P{L})(?:nav[aā][mṃṁ][sś]h?a[\s-]*da[sś]h?[aā]|навамш[аиуе][\s-]*даш(?:а|и|у|е|ей)?)(?!\p{L})/u;
@@ -32,7 +33,7 @@ export function questionTools(chart: VargaChart, question: string) {
   const d1 = d1Links(chart);
   if (!d1) return null;
   const q = question.slice(0, 500).toLowerCase().replaceAll("ё", "е");
-  const asksVarsha = annualName.test(q) || munthaName.test(q) || muddaName.test(q);
+  const asksVarsha = annualName.test(q) || munthaName.test(q) || muddaName.test(q) || patyayiniName.test(q);
   const topics = routes.filter(r => r.match.test(q));
   const selected = new Set(topics.flatMap(t => t.houses));
   for (const m of q.matchAll(/(?:^|[^\p{L}\d])(1[0-2]|[1-9])(?:st|nd|rd|th|[- ]?(?:й|го|му|ом))?\s+(?:house\b|дом(?:а|у|е|ом)?(?:$|\P{L}))/gu)) selected.add(Number(m[1]));

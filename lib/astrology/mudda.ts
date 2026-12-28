@@ -1,7 +1,8 @@
 import { AstrologyInputError, NAKSHATRAS } from "./contracts";
 import { DASHA_RULES } from "./dasha";
 import type { MunthaYears } from "./muntha";
-import { solarOverlap, type Bounds } from "./varshaphala";
+import type { AnnualPart, AnnualPeriod } from "./annual-dasha";
+export { annualAt as muddaAt, annualSlice as muddaSlice } from "./annual-dasha";
 
 export const MUDDA_METHOD = "mudda-lahiri-natal-moon-solar-arc-v1";
 const { lords, years, cycleYears } = DASHA_RULES.vimshottari;
@@ -9,8 +10,8 @@ const DAY = 86_400_000;
 type Lord = typeof lords[number];
 export type MuddaInput = { sun: number; first: number; elapsed: number; returns: string[] };
 export type MuddaResult = { method: typeof MUDDA_METHOD; engineVersion: string; input: MuddaInput; ends: number[][] };
-export type MuddaPart = Bounds & { major: Lord; sub: Lord };
-export type MuddaPeriod = Bounds & { lord: Lord; parts: MuddaPart[] };
+export type MuddaPart = AnnualPart<Lord>;
+export type MuddaPeriod = AnnualPeriod<Lord>;
 
 export function muddaSeed(moon: number, completed: number) {
   if (!Number.isFinite(moon) || moon < 0 || moon >= 360 || !Number.isSafeInteger(completed) || completed < 0) {
@@ -107,16 +108,4 @@ export function readMudda(data: MunthaYears, raw: unknown): MuddaPeriod[][] | nu
     result.push(periods);
   }
   return result;
-}
-
-export function muddaAt(periods: MuddaPeriod[], utc: string) {
-  const parent = periods.find(p => p.start <= utc && utc < p.end);
-  return parent?.parts.find(p => p.start <= utc && utc < p.end);
-}
-
-export function muddaSlice(periods: MuddaPeriod[], bounds: Bounds): MuddaPart[] {
-  return periods.flatMap(period => period.parts.flatMap(part => {
-    const overlap = solarOverlap(part,bounds);
-    return overlap ? [{ ...part, ...overlap }] : [];
-  }));
 }

@@ -4,7 +4,9 @@ import { DateTime, IANAZone } from "luxon";
 import { useEffect, useRef, useState } from "react";
 import { ASTROLOGY_VERSION, SIGNS, type AstrologyCalculation } from "../../../lib/astrology/contracts";
 import { eventInstants } from "../../../lib/astrology/lunar-bala";
-import { MUDDA_METHOD, muddaAt, muddaInput, muddaSeed, muddaSlice, readMudda, type MuddaPart, type MuddaPeriod } from "../../../lib/astrology/mudda";
+import { annualAt, annualSlice, compareAnnualPeriods, compareLords, type AnnualPart, type AnnualPeriod } from "../../../lib/astrology/annual-dasha";
+import { MUDDA_METHOD, muddaInput, muddaSeed, readMudda, type MuddaPeriod } from "../../../lib/astrology/mudda";
+import { patyayini, RAO_YEAR_DAYS, type Patyayini } from "../../../lib/astrology/patyayini";
 import { readMunthaYears, type MunthaRow, type MunthaYears } from "../../../lib/astrology/muntha";
 import { transitHouse } from "../../../lib/astrology/transit-contract";
 import { VARGA_METHODS } from "../../../lib/astrology/varga-methods";
@@ -23,13 +25,14 @@ type Location = { label: string; lat: string; lon: string; zone: string };
 
 function labels(locale: AstrologyLocale) {
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
-  const name = (n: string) => astrologyName(n,locale);
+  const name = (n: string) => n === "Lagna" ? t("Lagna","Лагна") : astrologyName(n,locale);
+  const pair = (p: AnnualPart) => name(p.major)+" / "+name(p.sub);
   const sign = (s: number) => name(SIGNS[s]);
   const stamp = (utc: string, zone: string) => <time dateTime={utc} title={utc}>
     {DateTime.fromISO(utc,{zone}).toFormat(t("yyyy-MM-dd HH:mm:ss.SSS ZZ","dd.MM.yyyy HH:mm:ss.SSS ZZ"))}
   </time>;
   const windows = [t("First 30 days","Первые 30 дней"), t("Between windows","Между интервалами"), t("Six months later","Через полгода")];
-  return { t, name, sign, stamp, windows };
+  return { t, name, pair, sign, stamp, windows };
 }
 
 function AnnualChart({ year, houses, muntha: m, locale, southern, question }: View & MunthaRow) {
@@ -91,18 +94,20 @@ function AnnualChart({ year, houses, muntha: m, locale, southern, question }: Vi
   </>;
 }
 
-function MuddaTimeline({ locale, timing, row, periods, natalMoon, instant, zone }: View & {
-  row: MunthaRow; periods: MuddaPeriod[]; natalMoon: number; instant: string; zone: string;
+type PatPeriods = Extract<Patyayini,{issue:null}>;
+function AnnualTimeline({ locale, timing, row, periods, natalMoon, instant, zone, pat }: View & {
+  row: MunthaRow; periods: AnnualPeriod[]; pat?: PatPeriods; natalMoon: number; instant: string; zone: string;
 }) {
-  const { t, stamp, name, sign, windows } = labels(locale);
-  const seed = muddaSeed(natalMoon,row.muntha.completed);
+  const { t, stamp, name, pair, sign, windows } = labels(locale);
+  const seed = pat ? null : muddaSeed(natalMoon,row.muntha.completed);
   const range = (p: {start:string; end:string}) => <>{stamp(p.start,zone)} – {stamp(p.end,zone)}</>;
-  const pair = (p: MuddaPart) => name(p.major)+" / "+name(p.sub);
-  const list = (parts: MuddaPart[]) => <ol className={css.list}>
+  const pct = (x:number) => (100*x).toFixed(5)+"%";
+  const list = (parts: AnnualPart[]) => <ol className={css.list}>
     {parts.map(p => <li key={p.start}><strong>{pair(p)}</strong><div>{range(p)}</div></li>)}
   </ol>;
   function snapshot(utc: string) {
-    const active = muddaAt(periods,utc);
+    const active = annualAt(periods,utc);
+    const fixed = pat && annualAt(pat.reference,utc);
     if (!active) return null;
     const day = DateTime.fromISO(utc,{zone}).toISODate();
     const parent = periods.find(p=>p.parts.includes(active))!;
@@ -112,7 +117,11 @@ function MuddaTimeline({ locale, timing, row, periods, natalMoon, instant, zone 
       <strong>{stamp(utc,zone)} · {pair(active)}</strong>
       <small>{t("Major period","Махадаша")} · {range(parent)}</small>
       <small>{t("Subperiod","Подпериод")} · {range(active)}</small>
+      {pat && <small>{t("Rao · 365.2425 days","Рао · 365,2425 суток")} · {fixed
+        ? <span className={compareLords(active,fixed).both ? undefined : css.link}>{pair(fixed)} · {range(fixed)}</span>
+        : t("Reference year ended","Эталонный год завершился")}</small>}
       {[...new Set([active.major,active.sub])].map(lord=>{
+        if (lord==="Lagna") return <small key={lord}>{name(lord)} · {sign(Math.floor(row.year.ascendant/30))} · {t("Annual house 1","Дом года 1")}</small>;
         const house = row.houses.find(h=>h.occupants.includes(lord))!;
         const rules = row.houses.filter(h=>h.lord===lord).map(h=>h.number);
         return <small key={lord}>{name(lord)} · {sign(house.sign)} · {t("Annual house","Дом года")} {house.number}
@@ -123,11 +132,13 @@ function MuddaTimeline({ locale, timing, row, periods, natalMoon, instant, zone 
       </div>)}
     </div>;
   }
-  return <div className={css.moment} data-method={MUDDA_METHOD}>
-    <strong>{t("Mudda Dasha · research","Мудда-даша · исследование")}</strong>
+  return <div className={css.moment} data-method={pat?.method ?? MUDDA_METHOD}>
+    <strong>{pat ? t("Patyayini Dasha · research","Патьяини-даша · исследование") : t("Mudda Dasha · research","Мудда-даша · исследование")}</strong>
+    {pat && <small>{t("From one exact solar return to the next. The return location changes the weights through Lagna.",
+      "От одного точного возвращения Солнца до следующего. Место возвращения влияет на длительности через лагну.")}</small>}
     <small>{t("Major / subperiod","Махадаша / антардаша")} · {zone} · {t("end excluded","конец не включён")}</small>
     {timing ? timing.windows.map((w,i)=>{
-      const parts = muddaSlice(periods,w);
+      const parts = annualSlice(periods,w);
       if (!parts.length) return null;
       const date = DateTime.fromISO(w.start,{zone}).toISODate()!;
       const noon = i===1 ? [] : eventInstants(date,"12:00",zone);
@@ -147,57 +158,139 @@ function MuddaTimeline({ locale, timing, row, periods, natalMoon, instant, zone 
       </details>)}
     </details>
     <details>
-      <summary>{t("Check the starting balance","Сверить остаток на начало года")}</summary>
-      <small>{t("Natal D1 Moon","Луна D1 при рождении")} · {natalMoon.toFixed(8)}° · {name(seed.star)} · {name(seed.natal)}</small>
-      <small>{t("Completed solar years","Завершено солнечных лет")} · {row.muntha.completed} → {name(seed.opening)}</small>
-      <small>{t("Remaining fraction","Остаток накшатры")} · {((1-seed.elapsed)*100).toFixed(5)}% → {seed.balance.toFixed(6)}°</small>
-      <small>{t("Subperiods keep their phase across a split. A solar day means 1° of solar motion. Example 122 reaches the boundary on July 16 here. The book lists July 14.",
-        "Подпериоды сохраняют свою фазу при разрезе. Солнечный день равен 1° хода Солнца. В примере №122 по дуге переход 16 июля, в книге указано 14 июля.")}</small>
-      <small>{MUDDA_METHOD}</small>
+      {pat && <>
+        <summary>{t("Check degrees and weights","Сверить градусы и доли года")}</summary>
+        <small>{t("In-sign position · gap from the previous point or zero · share of the year. Subperiods rotate from the major lord.",
+          "Градусы в знаке · разность от предыдущей точки или нуля · доля года. Подпериоды идут по кругу от управителя периода.")}</small>
+        <ol className={css.list}>{pat.weights.map(w=><li key={w.lord}>
+          <strong>{name(w.lord)}</strong><div>{w.degrees.toFixed(8)}° · Δ {w.gap.toFixed(8)}° · {pct(w.share)}</div>
+        </li>)}</ol>
+        <small>{t("Return year minus Rao year","Год возвращений минус год Рао")} ({RAO_YEAR_DAYS}) · {(pat.driftMs/60000).toFixed(3)} {t("min","мин")}</small>
+        <small>{pat.method}</small>
+      </>}
+      {seed && <>
+        <summary>{t("Check the starting balance","Сверить остаток на начало года")}</summary>
+        <small>{t("Natal D1 Moon","Луна D1 при рождении")} · {natalMoon.toFixed(8)}° · {name(seed.star)} · {name(seed.natal)}</small>
+        <small>{t("Completed solar years","Завершено солнечных лет")} · {row.muntha.completed} → {name(seed.opening)}</small>
+        <small>{t("Remaining fraction","Остаток накшатры")} · {((1-seed.elapsed)*100).toFixed(5)}% → {seed.balance.toFixed(6)}°</small>
+        <small>{t("Subperiods keep their phase across a split. A solar day means 1° of solar motion. Example 122 reaches the boundary on July 16 here. The book lists July 14.",
+          "Подпериоды сохраняют свою фазу при разрезе. Солнечный день равен 1° хода Солнца. В примере №122 по дуге переход 16 июля, в книге указано 14 июля.")}</small>
+        <small>{MUDDA_METHOD}</small>
+      </>}
     </details>
   </div>;
 }
 
+function AnnualComparison({ locale, timing, instant, zone, pats, mudda }: View & {
+  instant: string; zone: string; pats: AnnualPeriod[]; mudda: MuddaPeriod[];
+}) {
+  const { t, name, pair, stamp, windows } = labels(locale);
+  const describe = (m: ReturnType<typeof compareLords>) => {
+    if (m.both) return t("Both levels match","Совпали оба уровня");
+    if (m.major) return t("Same major lord","Совпала махадаша");
+    if (m.sub) return t("Same subperiod lord","Совпал подпериод");
+    if (m.shared.length) return t("Different levels","На разных уровнях")+" · "+m.shared.map(name).join(", ");
+    return t("No common lord","Нет общего управителя");
+  };
+  function at(utc:string) {
+    const p=annualAt(pats,utc), m=annualAt(mudda,utc);
+    if (!p || !m) return null;
+    return <div className={css.instant}>
+      <small>{stamp(utc,zone)} · {zone}</small>
+      <strong>{pair(p)} · {pair(m)}</strong>
+      <small>{describe(compareLords(p,m))}</small>
+    </div>;
+  }
+  const periods = timing && [...timing.windows,{start:timing.windows[0].start,end:timing.windows[2].end}];
+  return <section className={css.card}>
+    <h3>{t("Patyayini vs. Mudda","Патьяини и Мудда")}</h3>
+    <small>{t("Patyayini first, Mudda second. Each pair shows major / subperiod.",
+      "Слева Патьяини, справа Мудда. В каждой паре махадаша / антардаша.")}</small>
+    <small>{t("Patyayini follows degrees in the annual chart. Mudda starts from the natal Moon and follows solar motion.",
+      "Патьяини зависит от градусов годовой карты. Для Мудды начало задаёт натальная Луна, а ход периодов — движение Солнца.")}</small>
+    {!periods ? at(instant) : <>
+      <div className={css.cards}>{[periods[0],periods[2]].map(w=>{
+        const date = DateTime.fromISO(w.start,{zone}).toISODate()!;
+        const noon = eventInstants(date,"12:00",zone);
+        return <div key={w.start}>{noon.length===1 ? at(noon[0]) : t("No unique noon","Нет однозначного полудня")}</div>;
+      })}</div>
+      <p>{t("Percentages show time covered by matching lords. They do not measure the chance of an event.",
+        "Проценты показывают долю времени с общими управителями. По ним нельзя оценить вероятность события.")}</p>
+      {periods.map((w,i)=>{
+        const c=compareAnnualPeriods(pats,mudda,w);
+        const title=windows[i] ?? t("Entire interval","Весь интервал");
+        if (!c) return <small key={title}>{title} · {t("Incomplete coverage","Неполные данные")}</small>;
+        const pct=(ms:number)=>ms>0 && ms/c.total<0.00005 ? "<0.01%" : (100*ms/c.total).toFixed(2)+"%";
+        const matches=c.segments.filter(s=>s.match.shared.length);
+        return <details key={title} className={css.section}>
+          <summary>{title} · {t("Both levels","Оба уровня")} {pct(c.both)}</summary>
+          <small>{stamp(w.start,zone)} – {stamp(w.end,zone)} · {zone}</small>
+          <small>{t("Major","Махадаша")} {pct(c.major)} · {t("Subperiod","Подпериод")} {pct(c.sub)} · {t("Any common lord","Любой общий управитель")} {pct(c.shared)}</small>
+          {matches.length ? <ol className={css.list}>{matches.map(s=><li key={s.start}>
+            <div><strong>{describe(s.match)}</strong><small>{pair(s.left)} · {pair(s.right)}</small></div>
+            <div>{stamp(s.start,zone)} – {stamp(s.end,zone)}</div>
+          </li>)}</ol> : <small>{t("No common lord in this interval","В этом интервале нет общего управителя")}</small>}
+        </details>;
+      })}
+    </>}
+  </section>;
+}
+
 export function VarshaResults({ data, site, timing, mudda, ...view }: View & { data: MunthaYears; site: Location; mudda: MuddaPeriod[][] | null }) {
   const { annual, rows } = data;
+  const analyses = rows.map(({year})=>patyayini(year));
+  const zone = timing?.zone ?? site.zone;
+  const instant = annual.input.start;
   const { t, stamp, sign, windows } = labels(view.locale);
   return <div className={css.results} data-method={annual.method}>
     <strong>{site.label || t("Coordinates","Координаты")} · {site.zone}</strong>
     <small>{annual.input.latitude}, {annual.input.longitude} · Lahiri · {t("Whole signs","Целые знаки")} ·
       {" "}{annual.input.nodes === "mean" ? t("Mean node","Средний узел") : t("True node","Истинный узел")}</small>
     {timing && <p>{annual.years.length === 1
-      ? t("One annual chart covers both dates. Mudda periods can change within that year.",
-        "Одна годовая карта действует на обе даты. Внутри неё периоды Мудда-даши могут меняться.")
+      ? t("One annual chart covers both dates. Annual periods can change within that year.",
+        "Одна годовая карта действует на обе даты. Внутри неё периоды обеих даш могут меняться.")
       : t("The comparison crosses a solar return. Both charts use the same chosen coordinates.",
         "Внутри сравнения происходит солнечное возвращение. Обе карты рассчитаны для одних выбранных координат.")}</p>}
-    {rows.map(({year:y,...facts},i) => <section className={css.card} key={y.start}>
-      <h3>{t("Annual ascendant","Лагна года")} · {sign(Math.floor(y.ascendant/30))} {degreeLabel(y.ascendant)}</h3>
-      <b>{t("Solar return","Солнечное возвращение")} · {stamp(y.start,site.zone)}</b>
-      <small>{t("Until","До")} {stamp(y.end,site.zone)} · {t("end excluded","конец не включён")}</small>
-      {timing && <div>
-        {timing.windows.map((w,i) => {
-          const part = solarOverlap(y,w);
-          return part && <div key={w.start}>
-            <small><strong>{windows[i]}</strong> · {timing.zone} · {stamp(part.start,timing.zone)} – {stamp(part.end,timing.zone)}</small>
-            {part.start === y.start && <details>
-              <summary>{t("Periods at the solar return","Даши в момент солнечного возвращения")}</summary>
-              <Periods w={w} utc={y.start} locale={view.locale} />
-            </details>}
-          </div>;
-        })}
-      </div>}
-      {mudda && <MuddaTimeline locale={view.locale} timing={timing} row={rows[i]} periods={mudda[i]}
-        natalMoon={data.natalMoon} instant={annual.input.start} zone={timing?.zone ?? site.zone} />}
-      <AnnualChart {...view} year={y} {...facts} />
-      <details>
-        <summary>{t("Check the return","Сверить возвращение")}</summary>
-        <small>UTC · {y.start} — {y.end}</small>
-        <small>{t("Birth Sun","Солнце при рождении")} · {annual.input.sun.toFixed(10)}°</small>
-        <small>{t("Return Sun","Солнце при возвращении")} · {y.planets[0].longitude.toFixed(10)}°</small>
-        <small>Δ · {solarError(y.planets[0].longitude,annual.input.sun).toFixed(10)}° · {t("Ayanamsha","Айанамша")} {y.ayanamshaDegrees.toFixed(8)}°</small>
-        <small>Swiss Ephemeris {annual.engineVersion} · {annual.method}</small>
-      </details>
-    </section>)}
+    {mudda && analyses.every((a):a is PatPeriods=>a.issue===null) &&
+      <AnnualComparison locale={view.locale} timing={timing} instant={instant} zone={zone}
+        pats={analyses.flatMap(a=>a.periods)} mudda={mudda.flat()} />}
+    {rows.map(({year:y,...facts},i) => {
+      const pat=analyses[i];
+      return <section className={css.card} key={y.start}>
+        <h3>{t("Annual ascendant","Лагна года")} · {sign(Math.floor(y.ascendant/30))} {degreeLabel(y.ascendant)}</h3>
+        <b>{t("Solar return","Солнечное возвращение")} · {stamp(y.start,site.zone)}</b>
+        <small>{t("Until","До")} {stamp(y.end,site.zone)} · {t("end excluded","конец не включён")}</small>
+        {timing && <div>
+          {timing.windows.map((w,i) => {
+            const part = solarOverlap(y,w);
+            return part && <div key={w.start}>
+              <small><strong>{windows[i]}</strong> · {timing.zone} · {stamp(part.start,timing.zone)} – {stamp(part.end,timing.zone)}</small>
+              {part.start === y.start && <details>
+                <summary>{t("Periods at the solar return","Даши в момент солнечного возвращения")}</summary>
+                <Periods w={w} utc={y.start} locale={view.locale} />
+              </details>}
+            </div>;
+          })}
+        </div>}
+        {mudda && <AnnualTimeline locale={view.locale} timing={timing} row={rows[i]} periods={mudda[i]}
+          natalMoon={data.natalMoon} instant={instant} zone={zone} />}
+        {pat.issue===null
+          ? <AnnualTimeline locale={view.locale} timing={timing} row={rows[i]} periods={pat.periods} pat={pat}
+              natalMoon={data.natalMoon} instant={instant} zone={zone} />
+          : <p>{t("Patyayini unavailable","Патьяини недоступна")} · {pat.issue==="tied-degrees"
+            ? t("Equal degrees in signs. The order is ambiguous.","Равные градусы в знаках. Порядок неоднозначен.")
+            : t("Check the annual chart.","Проверь годовую карту.")}</p>}
+        <AnnualChart {...view} year={y} {...facts} />
+        <details>
+          <summary>{t("Check the return","Сверить возвращение")}</summary>
+          <small>UTC · {y.start} — {y.end}</small>
+          <small>{t("Birth Sun","Солнце при рождении")} · {annual.input.sun.toFixed(10)}°</small>
+          <small>{t("Return Sun","Солнце при возвращении")} · {y.planets[0].longitude.toFixed(10)}°</small>
+          <small>Δ · {solarError(y.planets[0].longitude,annual.input.sun).toFixed(10)}° · {t("Ayanamsha","Айанамша")} {y.ayanamshaDegrees.toFixed(8)}°</small>
+          <small>Swiss Ephemeris {annual.engineVersion} · {annual.method}</small>
+        </details>
+      </section>;
+    })}
     <small>{t("The millisecond marks the computed crossing. Its accuracy depends on the birth time and ephemeris.",
       "Миллисекунды показывают границу вычисления. Точность зависит от исходного времени рождения и эфемериды.")}</small>
   </div>;
@@ -284,7 +377,7 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
   }
   if (result.version !== ASTROLOGY_VERSION) return <p role="status">{t("Recalculate with v6.","Пересчитай карту с профилем v6.")}</p>;
   return <section className={css.panel}>
-    <h3>{t("Varshaphala · Muntha and Mudda Dasha","Варшапхала · Мунтха и Мудда-даша")}</h3>
+    <h3>{t("Varshaphala · Muntha, Mudda and Patyayini","Варшапхала · Мунтха, Мудда и Патьяини")}</h3>
     <p>{t("The Sun returns to its natal D1 longitude in Lahiri. The return location changes the ascendant and houses. The instant in UTC stays the same.",
       "Солнце возвращается на натальную долготу D1 по Лахири. От места зависят лагна и дома. Момент по UTC остаётся тем же.")}</p>
     <label><input type="checkbox" checked={custom} onChange={e=>{clear();setCustom(e.target.checked);}} />
