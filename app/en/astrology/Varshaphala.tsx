@@ -2,7 +2,7 @@
 
 import { DateTime, IANAZone } from "luxon";
 import { useEffect, useRef, useState } from "react";
-import { ASTROLOGY_VERSION, SIGNS, type AstrologyCalculation } from "../../../lib/astrology/contracts";
+import { ASTROLOGY_VERSION, type AstrologyCalculation } from "../../../lib/astrology/contracts";
 import { eventInstants } from "../../../lib/astrology/lunar-bala";
 import { annualAt, annualSlice, compareAnnualPeriods, compareLords, type AnnualPart, type AnnualPeriod } from "../../../lib/astrology/annual-dasha";
 import { MUDDA_METHOD, muddaInput, muddaSeed, readMudda, type MuddaPeriod } from "../../../lib/astrology/mudda";
@@ -12,28 +12,18 @@ import { transitHouse } from "../../../lib/astrology/transit-contract";
 import { VARGA_METHODS } from "../../../lib/astrology/varga-methods";
 import { solarError, solarOverlap, varshaInput } from "../../../lib/astrology/varshaphala";
 import type { TimingComparison, TimingQuestion } from "../../../lib/astrology/timing-comparison";
-import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
+import type { AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import { localMuddaTransport, localVarshaTransport } from "../../../lib/local-workspace/controller";
 import { AstrologyChart, degreeLabel } from "./AstrologyChart";
 import { CitySearch } from "./CitySearch";
 import { Periods } from "./LunarTiming";
+import { labels, localNoon } from "./annual-display";
+import { TajikaPanel } from "./TajikaPanel";
 import css from "./timing.module.css";
 import styles from "./workspace.module.css";
 
 type View = { locale: AstrologyLocale; southern?: boolean; timing?: TimingComparison; question?: TimingQuestion };
 type Location = { label: string; lat: string; lon: string; zone: string };
-
-function labels(locale: AstrologyLocale) {
-  const t = (en: string, ru: string) => locale === "ru" ? ru : en;
-  const name = (n: string) => n === "Lagna" ? t("Lagna","Лагна") : astrologyName(n,locale);
-  const pair = (p: AnnualPart) => name(p.major)+" / "+name(p.sub);
-  const sign = (s: number) => name(SIGNS[s]);
-  const stamp = (utc: string, zone: string) => <time dateTime={utc} title={utc}>
-    {DateTime.fromISO(utc,{zone}).toFormat(t("yyyy-MM-dd HH:mm:ss.SSS ZZ","dd.MM.yyyy HH:mm:ss.SSS ZZ"))}
-  </time>;
-  const windows = [t("First 30 days","Первые 30 дней"), t("Between windows","Между интервалами"), t("Six months later","Через полгода")];
-  return { t, name, pair, sign, stamp, windows };
-}
 
 function AnnualChart({ year, houses, muntha: m, locale, southern, question }: View & MunthaRow) {
   const { t, name, sign } = labels(locale);
@@ -140,10 +130,9 @@ function AnnualTimeline({ locale, timing, row, periods, natalMoon, instant, zone
     {timing ? timing.windows.map((w,i)=>{
       const parts = annualSlice(periods,w);
       if (!parts.length) return null;
-      const date = DateTime.fromISO(w.start,{zone}).toISODate()!;
-      const noon = i===1 ? [] : eventInstants(date,"12:00",zone);
+      const noon = i===1 ? null : localNoon(w.start,zone);
       return <div key={w.start}>
-        {noon.length === 1 && snapshot(noon[0])}
+        {noon && snapshot(noon)}
         <details>
           <summary>{windows[i]} · {t("Intervals in this year","Интервалы в этом году")} ({parts.length})</summary>
           {list(parts)}
@@ -210,9 +199,8 @@ function AnnualComparison({ locale, timing, instant, zone, pats, mudda }: View &
       "Патьяини зависит от градусов годовой карты. Для Мудды начало задаёт натальная Луна, а ход периодов — движение Солнца.")}</small>
     {!periods ? at(instant) : <>
       <div className={css.cards}>{[periods[0],periods[2]].map(w=>{
-        const date = DateTime.fromISO(w.start,{zone}).toISODate()!;
-        const noon = eventInstants(date,"12:00",zone);
-        return <div key={w.start}>{noon.length===1 ? at(noon[0]) : t("No unique noon","Нет однозначного полудня")}</div>;
+        const noon = localNoon(w.start,zone);
+        return <div key={w.start}>{noon ? at(noon) : t("No unique noon","Нет однозначного полудня")}</div>;
       })}</div>
       <p>{t("Percentages show time covered by matching lords. They do not measure the chance of an event.",
         "Проценты показывают долю времени с общими управителями. По ним нельзя оценить вероятность события.")}</p>
@@ -280,6 +268,8 @@ export function VarshaResults({ data, site, timing, mudda, ...view }: View & { d
           : <p>{t("Patyayini unavailable","Патьяини недоступна")} · {pat.issue==="tied-degrees"
             ? t("Equal degrees in signs. The order is ambiguous.","Равные градусы в знаках. Порядок неоднозначен.")
             : t("Check the annual chart.","Проверь годовую карту.")}</p>}
+        <TajikaPanel locale={view.locale} row={rows[i]} timing={timing} zone={zone} instant={instant}
+          question={view.question} mudda={mudda?.[i]} pat={pat.issue===null ? pat.periods : undefined} />
         <AnnualChart {...view} year={y} {...facts} />
         <details>
           <summary>{t("Check the return","Сверить возвращение")}</summary>
@@ -377,7 +367,7 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
   }
   if (result.version !== ASTROLOGY_VERSION) return <p role="status">{t("Recalculate with v6.","Пересчитай карту с профилем v6.")}</p>;
   return <section className={css.panel}>
-    <h3>{t("Varshaphala · Muntha, Mudda and Patyayini","Варшапхала · Мунтха, Мудда и Патьяини")}</h3>
+    <h3>{t("Varshaphala · annual periods and Tajika aspects","Варшапхала · годовые даши и аспекты Таджаки")}</h3>
     <p>{t("The Sun returns to its natal D1 longitude in Lahiri. The return location changes the ascendant and houses. The instant in UTC stays the same.",
       "Солнце возвращается на натальную долготу D1 по Лахири. От места зависят лагна и дома. Момент по UTC остаётся тем же.")}</p>
     <label><input type="checkbox" checked={custom} onChange={e=>{clear();setCustom(e.target.checked);}} />

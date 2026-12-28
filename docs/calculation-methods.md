@@ -32,7 +32,7 @@ aggregate strength. See P.V.R. Narasimha Rao, [tables 7–8](https://www.vedicas
 [section 7.3.5](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=83)
 and [the exchange example](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=143).
 
-`owner-d1-topics-v11` is a local bilingual keyword experiment. It maps work
+`owner-d1-topics-v12` is a local bilingual keyword experiment. It maps work
 to 10/AmK, home to 4, income to 2, partnership to 7/12/DK, education to 4/5
 and self to 1/AK. It selects the associated bhava arudhas, exchanges involving
 selected houses and directed links among distinct rulers. Arudha co-lords and
@@ -46,6 +46,8 @@ in Lahiri for the opening balance and actual solar motion for the clock.
 [Patyayini Dasha](varshaphala.md#patyayini-dasha) partitions the return year by
 annual in-sign degree gaps and offers a fixed-year reference. The owner can compare
 major and subperiods across both clocks without counting them as independent evidence.
+[Tajika aspects](varshaphala.md#tajika-aspects) compare annual planetary pairs at the
+return with the active lords of both annual dashas at the event time.
 The natal Vimshottari and Yogini settings are unchanged.
 This mapping is a product hypothesis. No question, result or flag is persisted,
 forwarded to the public chat or sent to a model. No historical replay changes.

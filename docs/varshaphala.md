@@ -51,10 +51,22 @@ The research profile `patyayini-lahiri-return-interval-v1` derives two levels lo
 
 [Table 75](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=411) provides the rounded angles and period order. The test checks all eight durations at the printed precision and the Mercury period on July 24, 1993. The Sun subperiod is an independent arithmetic check of the stated rule. The Swiss calculation of example 122 reproduces the order and Mercury period with different input angles. No offset or rounding to the textbook was applied.
 
+## Tajika aspects
+
+The owner workshop derives `tajika-lahiri-return-mutual-orb-v1` from a validated annual chart in memory. The seven classical planets give 21 unordered pairs. Each return has its own aspects. Lagna and the nodes retain their dasha roles but have no substitute planet. Changing the return site can change house rulerships and Patyayini. It leaves the geocentric planetary aspects at the same return unchanged.
+
+[Rao §28.2](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=387) uses whole-sign distance. The shorter distance in signs gives conjunction (0), neutral semi-sextile (1), sextile (2), square (3), trine (4), no aspect (5), or opposition (6). Conjunction and opposition are strongly tense, square mildly tense, trine strongly friendly and sextile mildly friendly in this convention. The label describes the aspect alone. Never round the angular distance to the nearest aspect.
+
+- Deviation is the absolute difference between the two in-sign degrees. Sun, Moon, Mars, Mercury, Jupiter, Venus and Saturn have orbs of 15°, 12°, 8°, 7°, 9°, 7° and 9° respectively. Following [Rao §29.2.3](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=399), a mutual contact must be within both orbs, inclusive. We also display the arithmetic mean threshold from [Charak, chapter X](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=67) as a sensitivity check only. This does not implement all of Charak's yoga criteria.
+- Multiply signed in-sign degree difference by signed longitudinal speed difference in the same order. Negative means approaching, positive separating. Exact angle takes precedence over equal rate. Tolerances are 1e-9 degrees and 1e-9 degrees per day. The direction describes motion at the return only. A station or a sign change may intervene. No search for future perfection, cross-sign anticipation or automatic Ithasala or Eesarpha determination is performed.
+- For each half-open interval, inspect distinct pairs with one active lord from each dasha. Show changes at both clocks' boundaries, including non-matches. No double counting a shared lord or a reversed pair. Keep the neutral semi-sextile visibly separate. The full chart remains available when either clock is missing. This overlay does not score event dates or alter natal aspects, customer readings or stored data.
+
+The tests include direct and retrograde examples, a sign seam, boundary orbs and all three synthetic returns. A second position one minute later checks the instantaneous direction with the same Swiss ephemeris. It cannot establish an eventual exact contact.
+
 ## Evidence and limits
 
 The test suite checks both synthetic relocation charts, a leap-day birth, a sub-second split, zero degrees, opposite phase, alternating nodes, site changes and malformed data. It compares TT roots with Swiss `solcross`, a second algorithm on the same ephemeris. In the textbook example the workshop gives 04:41:12.345 IST on 8 March 2000, about 8.7 seconds before the published 04:41:21. The starting solar longitudes also differ. No calibration offset was applied. Independent agreement to the second remains unverified.
 
 The sign and house check in examples 118 and 120 matches the book. After 33 returns the Leo natal ascendant advances to Taurus, house 5 from annual Capricorn. Venus is in house 1. This check does not resolve the time difference above.
 
-Intra-year Muntha progression, Tajika-specific aspects, year-lord selection and automatic conclusions remain outside this profile.
+Intra-year Muntha progression, year-lord selection and automatic conclusions remain outside this profile.
