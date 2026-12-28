@@ -6,7 +6,7 @@ Under **Position readings → Planet and house strength → Compare dates**, run
 
 ## Calculation profile
 
-`varshaphala-lahiri-geocentric-whole-sign-v1` uses the return to the saved geocentric sidereal D1 Sun. The reference convention uses birth coordinates as described in [P. V. R. Narasimha Rao, Vedic Astrology, section 27.1, example 118](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=379). Changing the site is a sensitivity check outside that convention.
+`varshaphala-lahiri-geocentric-whole-sign-v2` uses the return to the saved geocentric sidereal D1 Sun. The reference convention uses birth coordinates as described in [P. V. R. Narasimha Rao, Vedic Astrology, section 27.1, example 118](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=379). Changing the site is a sensitivity check outside that convention.
 
 - Require a consistent v6 Lahiri chart, exact recorded time, the saved node mode and a matching Swiss engine version. Do not use the separate dasha Moon basis.
 - Seed the nearest crossing from the signed angular error and a mean 365.25636-day estimate. Require a forward bracket within seven days on either side. Reject the opposite-sign discontinuity. Bisect on the UTC millisecond grid, converting each probe to TT via the existing Swiss time policy. Before 1972 the engine's civil input scale is UT1.
@@ -63,10 +63,32 @@ The owner workshop derives `tajika-lahiri-return-mutual-orb-v1` from a validated
 
 The tests include direct and retrograde examples, a sign seam, boundary orbs and all three synthetic returns. A second position one minute later checks the instantaneous direction with the same Swiss ephemeris. It cannot establish an eventual exact contact.
 
+## Varshesha and Panchavargiya Bala
+
+The owner can expand the decision, all seven breakdowns and both annual timelines at a single instant or in a comparison. The solar-return v2 response adds a nullable pair of adjacent sunrise and sunset instants to each year. The calculation uses the existing Panchanga convention (Swiss Hindu rising, solar centre without refraction, UT1) at the return coordinates. Day starts at sunrise, night at sunset. A missing bracket or one longer than 24 hours leaves strength and the chart available without a year lord. The date being queried and the display time zone do not set the phase. No additional request or stored field is needed.
+
+### Strength
+
+`tajika-charak-hadda72-v1` follows [K. S. Charak, chapter VI](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=38) using [Rao table 72](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=390) for all five terms per sign. Use the first lower-inclusive interval containing the longitude. This also fixes the choice of Aquarius terms across editions.
+
+- For each classical planet, use the return sign (30), Hadda (15), Tajika drekkana (10) and D9 (5). In each ten-degree column of the Tajika drekkana table, start Aries at Mars, Sun and Venus respectively and advance one weekday ruler per sign. The natal D3 stays unchanged.
+- Multiply those maxima by 1 for own rulership, 3/4 for friendly, 1/2 for neutral and 1/4 for hostile. Compare the planet and the relevant ruler in the annual D1. Whole-sign houses 3/5/9/11 are friendly, 2/6/8/12 neutral and 1/4/7/10 hostile. This uses no planetary orb or natal friendship table.
+- Add the shorter angular distance from deepest debilitation divided by nine (0–20). Divide the five-part sum by four. Keep floating-point precision until display. Each test value for Charak's example differs from table VI-10 by less than 0.003 on a 20-point scale. The calculation retains the full arc rather than rounding intermediate sexagesimal values.
+
+### Selection
+
+`varshesha-charak-signs-v1` uses [Charak, chapter VII](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=47), with explicit sign-level conventions. The five offices are the ruler of the annual Sun sign by day or Moon sign by night, natal ascendant ruler, Muntha ruler, annual ascendant ruler and the day/night Trirashi ruler for the annual ascendant ([Rao table 73](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=392)). A planet can hold multiple offices. Only officeholders compete.
+
+1. Keep friendly and tense sign aspects to the annual ascendant. Choose the strongest eligible candidate. Within 1e-9 point use more offices to break the tie. Leave a partial tie unresolved if that fails. Use the Muntha ruler if there are no qualifying aspects, all candidates are below 5, or all five different officeholders have equal strength and aspect class.
+2. Apply [the lunar exceptions](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=49). The Moon has to be strongest among the officeholders and either rise in Cancer or be Trirashi ruler at night in house 7. The latter is our whole-sign interpretation of full aspect. Otherwise pass to the next eligible planet. With only a restricted Moon or an unresolved lunar substitution, leave the choice open for separate contact analysis.
+3. Also show [Rao's selection priority](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=392) over the **same** strengths. Start with friendly aspects, then tense aspects, then strength of at least 15, finally the day/night office. This comparison omits the lunar restriction and uses the same numerical tie rule. It tests another selection policy without duplicating the evidence. Example 120 reproduces the five offices and Mars in house 3, but the Charak-based strength of Mars is about 14.043 versus the printed 13.7. No offset or claim of full numerical equivalence.
+
+For each solar year clip both timelines to the requested half-open intervals. Count the lord at either level once per clock. Intersect the matching segments and join touching spans for shared time, even if the other level changes. Incomplete coverage stays unavailable. Agreement describes elapsed time only. A house linked through occupancy, rulership and Muntha remains a single link.
+
 ## Evidence and limits
 
 The test suite checks both synthetic relocation charts, a leap-day birth, a sub-second split, zero degrees, opposite phase, alternating nodes, site changes and malformed data. It compares TT roots with Swiss `solcross`, a second algorithm on the same ephemeris. In the textbook example the workshop gives 04:41:12.345 IST on 8 March 2000, about 8.7 seconds before the published 04:41:21. The starting solar longitudes also differ. No calibration offset was applied. Independent agreement to the second remains unverified.
 
 The sign and house check in examples 118 and 120 matches the book. After 33 returns the Leo natal ascendant advances to Taurus, house 5 from annual Capricorn. Venus is in house 1. This check does not resolve the time difference above.
 
-Intra-year Muntha progression, year-lord selection and automatic conclusions remain outside this profile.
+Intra-year Muntha progression, automatic lunar substitutions and automatic conclusions remain outside this profile.

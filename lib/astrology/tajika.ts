@@ -21,10 +21,14 @@ const precision = 1e-9;
 type Body = { name:Lord; sign:number; degree:number; speed:number; orb:number };
 type Active = Pick<AnnualPart,"major"|"sub">;
 
-function link(a: Body, b: Body) {
-  const offset = Math.abs(a.sign-b.sign);
+export function tajikaBySign(from: number, to: number) {
+  const offset = Math.abs(from-to);
   const steps = Math.min(offset,12-offset);
-  const kind = aspects[steps];
+  return { steps, kind:aspects[steps] };
+}
+
+function link(a: Body, b: Body) {
+  const {steps,kind} = tajikaBySign(a.sign,b.sign);
   const pair = { a, b, key:a.name+"-"+b.name };
   if (kind===null) return {...pair, aspect:null};
 

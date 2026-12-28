@@ -1,10 +1,11 @@
 import { DateTime } from "luxon";
 import * as sweph from "sweph";
-import { utcToJulianDays } from "./panchanga-core";
+import { solarEvents, utcToJulianDays } from "./panchanga-core";
 import { lahiriMotion, lahiriPositions } from "./positions-core";
 import { initializeEngine } from "./swiss-runtime";
 import {
-  SIDEREAL_YEAR_DAYS, VARSHA_METHOD, normalizeVarshaInput, solarError, validVarshaphala, type Varshaphala,
+  SIDEREAL_YEAR_DAYS, VARSHA_METHOD, normalizeVarshaInput, returnPhase, solarError, validVarshaphala,
+  type Site, type Varshaphala,
 } from "./varshaphala";
 
 const DAY = 86_400_000;
@@ -43,6 +44,24 @@ export function solarArcCrossing(estimate: number, target: number) {
   return crossing(estimate,offsetAt(target));
 }
 
+// Same Hindu solar centre, no refraction, as the existing Panchanga. Resolve
+// the phase at the return site, independently of the event's display zone.
+function lightAtReturn(ms: number, jdUT1: number, site: Site) {
+  try {
+    const events=solarEvents(jdUT1-1.1,jdUT1+1.1,{...site,timezone:"Etc/UTC"});
+    const last=events.filter(e=>e.at.jd<=jdUT1).at(-1);
+    const next=events.find(e=>e.at.jd>jdUT1);
+    if (!last || !next || last.kind===next.kind) return null;
+    const light=last.kind==="sunrise"
+      ? {sunrise:last.at.utc,sunset:next.at.utc}
+      : {sunrise:next.at.utc,sunset:last.at.utc};
+    return returnPhase(iso(ms),light) ? light : null;
+  } catch {
+    // A failed rise/set search must not discard an otherwise usable annual chart.
+    return null;
+  }
+}
+
 export function calculateVarshaphala(raw: unknown): Varshaphala {
   const input = normalizeVarshaInput(raw);
   initializeEngine();
@@ -56,7 +75,7 @@ export function calculateVarshaphala(raw: unknown): Varshaphala {
     const next = i === 0 && nearest > start ? nearest : crossing(cursor + YEAR,offset);
     const [jdTT,jdUT1] = julian(cursor);
     const positions = lahiriPositions({jdTT,jdUT1},input);
-    years.push({start:iso(cursor),end:iso(next),...positions});
+    years.push({start:iso(cursor),end:iso(next),light:lightAtReturn(cursor,jdUT1,input),...positions});
     cursor = next;
   }
   const result = { method: VARSHA_METHOD, input, engineVersion: sweph.version(), years } as const;

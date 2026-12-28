@@ -19,6 +19,7 @@ import { CitySearch } from "./CitySearch";
 import { Periods } from "./LunarTiming";
 import { labels, localNoon } from "./annual-display";
 import { TajikaPanel } from "./TajikaPanel";
+import { VarsheshaPanel } from "./VarsheshaPanel";
 import css from "./timing.module.css";
 import styles from "./workspace.module.css";
 
@@ -260,6 +261,8 @@ export function VarshaResults({ data, site, timing, mudda, ...view }: View & { d
             </div>;
           })}
         </div>}
+        <VarsheshaPanel row={rows[i]} locale={view.locale} timing={timing} instant={instant} siteZone={site.zone}
+          question={view.question} mudda={mudda?.[i]} pat={pat.issue===null ? pat.periods : undefined} />
         {mudda && <AnnualTimeline locale={view.locale} timing={timing} row={rows[i]} periods={mudda[i]}
           natalMoon={data.natalMoon} instant={instant} zone={zone} />}
         {pat.issue===null
@@ -367,7 +370,7 @@ export function VarshaPanel({ result, ...view }: View & { result: AstrologyCalcu
   }
   if (result.version !== ASTROLOGY_VERSION) return <p role="status">{t("Recalculate with v6.","Пересчитай карту с профилем v6.")}</p>;
   return <section className={css.panel}>
-    <h3>{t("Varshaphala · annual periods and Tajika aspects","Варшапхала · годовые даши и аспекты Таджаки")}</h3>
+    <h3>{t("Varshaphala · year lord, periods and aspects","Варшапхала · управитель года, даши и аспекты")}</h3>
     <p>{t("The Sun returns to its natal D1 longitude in Lahiri. The return location changes the ascendant and houses. The instant in UTC stays the same.",
       "Солнце возвращается на натальную долготу D1 по Лахири. От места зависят лагна и дома. Момент по UTC остаётся тем же.")}</p>
     <label><input type="checkbox" checked={custom} onChange={e=>{clear();setCustom(e.target.checked);}} />

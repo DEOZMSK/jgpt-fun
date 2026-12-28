@@ -5,12 +5,16 @@ import { signChartIssue } from "./sign-periods";
 import { transitHouse } from "./transit-contract";
 import { VARGA_METHODS } from "./varga-methods";
 
-export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v1";
+export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v2";
 export const SIDEREAL_YEAR_DAYS = 365.25636; // For seeding and identifying crossings only.
 export type Site = { latitude: number; longitude: number };
 export type Bounds = { start: string; end: string };
 export type VarshaInput = Bounds & Site & { sun: number; nodes: "mean" | "true" };
-export type SolarYear = Bounds & { ascendant: number; planets: readonly PlanetPosition[]; ayanamshaDegrees: number };
+export type ReturnLight = { sunrise: string; sunset: string };
+export type SolarYear = Bounds & {
+  ascendant: number; planets: readonly PlanetPosition[]; ayanamshaDegrees: number;
+  light: ReturnLight | null;
+};
 export type Varshaphala = {
   method: typeof VARSHA_METHOD; engineVersion: string; input: VarshaInput; years: SolarYear[];
 };
@@ -22,6 +26,16 @@ const angle = (v: unknown): v is number => typeof v === "number" && v >= 0 && v 
 const fields = (v: unknown, names: string[]): v is Record<string,unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === names.length && names.every(n => Object.hasOwn(v,n));
 const keys = ["start","end","sun","latitude","longitude","nodes"] as const;
+
+/** The preceding event owns the instant. A night spans sunset to the next sunrise. */
+export function returnPhase(start: string, light: unknown) {
+  if (!utc(start) || !fields(light,["sunrise","sunset"]) || !utc(light.sunrise) || !utc(light.sunset)) return null;
+  const { sunrise, sunset } = light;
+  if (Math.abs(Date.parse(sunset)-Date.parse(sunrise)) > DAY) return null;
+  if (sunrise<=start && start<sunset) return "day";
+  if (sunset<=start && start<sunrise) return "night";
+  return null;
+}
 
 export function normalizeVarshaInput(raw: unknown): VarshaInput {
   if (!fields(raw,[...keys]) || !utc(raw.start) || !utc(raw.end) || raw.start >= raw.end ||
@@ -57,8 +71,9 @@ export function validVarshaphala(raw: unknown, input: VarshaInput, engine: strin
   if (!fields(echoed,[...keys]) || !keys.every(k => echoed[k] === input[k])) return false;
   let cursor = input.start;
   for (const y of raw.years) {
-    if (!fields(y,["start","end","ascendant","ayanamshaDegrees","planets"]) ||
+    if (!fields(y,["start","end","ascendant","ayanamshaDegrees","planets","light"]) ||
         !utc(y.start) || !utc(y.end) || y.start > cursor || y.end <= cursor || y.start >= input.end ||
+        (y.light!==null && !returnPhase(y.start,y.light)) ||
         (cursor !== input.start && y.start !== cursor) || !angle(y.ascendant) ||
         !angle(y.ayanamshaDegrees) || !Array.isArray(y.planets) || y.planets.length !== 9) return false;
     const days = (Date.parse(y.end) - Date.parse(y.start)) / DAY;
