@@ -19,7 +19,9 @@ import { CitySearch } from "./CitySearch";
 import { Periods } from "./LunarTiming";
 import { labels, localNoon } from "./annual-display";
 import { TajikaPanel } from "./TajikaPanel";
+import { SahamPanel } from "./SahamPanel";
 import { VarsheshaPanel } from "./VarsheshaPanel";
+import { varshesha } from "../../../lib/astrology/varshesha";
 import css from "./timing.module.css";
 import styles from "./workspace.module.css";
 
@@ -245,6 +247,9 @@ export function VarshaResults({ data, site, timing, mudda, ...view }: View & { d
         pats={analyses.flatMap(a=>a.periods)} mudda={mudda.flat()} />}
     {rows.map(({year:y,...facts},i) => {
       const pat=analyses[i];
+      const offices=varshesha(rows[i]);
+      const lordProps={row:rows[i],locale:view.locale,timing,instant,siteZone:site.zone,
+        question:view.question,mudda:mudda?.[i],pat:pat.issue===null ? pat.periods : undefined};
       return <section className={css.card} key={y.start}>
         <h3>{t("Annual ascendant","Лагна года")} · {sign(Math.floor(y.ascendant/30))} {degreeLabel(y.ascendant)}</h3>
         <b>{t("Solar return","Солнечное возвращение")} · {stamp(y.start,site.zone)}</b>
@@ -261,8 +266,8 @@ export function VarshaResults({ data, site, timing, mudda, ...view }: View & { d
             </div>;
           })}
         </div>}
-        <VarsheshaPanel row={rows[i]} locale={view.locale} timing={timing} instant={instant} siteZone={site.zone}
-          question={view.question} mudda={mudda?.[i]} pat={pat.issue===null ? pat.periods : undefined} />
+        <VarsheshaPanel {...lordProps} result={offices} />
+        <SahamPanel {...lordProps} yearLord={offices?.choice?.lord?.name} />
         {mudda && <AnnualTimeline locale={view.locale} timing={timing} row={rows[i]} periods={mudda[i]}
           natalMoon={data.natalMoon} instant={instant} zone={zone} />}
         {pat.issue===null

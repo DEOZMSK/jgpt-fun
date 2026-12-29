@@ -4,24 +4,24 @@ import type { MunthaRow } from "../../../lib/astrology/muntha";
 import { PANCHAVARGIYA_METHOD, type AnnualStrength } from "../../../lib/astrology/panchavargiya";
 import type { TimingComparison, TimingQuestion } from "../../../lib/astrology/timing-comparison";
 import { solarOverlap, type Bounds } from "../../../lib/astrology/varshaphala";
-import { lordPeriods, sharedLordTimes, varshesha } from "../../../lib/astrology/varshesha";
+import { lordPeriods, sharedLordTimes, type varshesha } from "../../../lib/astrology/varshesha";
 import type { AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import { labels, localNoon } from "./annual-display";
 import css from "./timing.module.css";
 
-type Props = {
+export type AnnualLordProps = {
   row: MunthaRow; locale: AstrologyLocale; siteZone: string; instant: string;
   timing?: TimingComparison; question?: TimingQuestion; mudda?: AnnualPeriod[]; pat?: AnnualPeriod[];
 };
 
-function LordTiming({lord,row,locale,siteZone,timing,instant,mudda,pat}: Props & {lord:Lord}) {
+export function LordTiming({lord,row,locale,siteZone,timing,instant,mudda,pat,title}: AnnualLordProps & {lord:Lord;title?:string}) {
   const {t,stamp,name,pair,windows}=labels(locale);
   const zone=timing?.zone ?? siteZone;
   const range=(b:Bounds)=><>{stamp(b.start,zone)} – {stamp(b.end,zone)}</>;
   const clocks=[mudda,pat];
   const titles=[t("Mudda","Мудда"),t("Patyayini","Патьяини")];
   return <details>
-    <summary>{t("Year lord in annual periods","Управитель года в годовых дашах")} · {name(lord)}</summary>
+    <summary>{title ?? t("Year lord in annual periods","Управитель года в годовых дашах")} · {name(lord)}</summary>
     <small>{zone} · {t("Either level counts once. Shared time is one interval, not two predictions.",
       "Основной период и подпериод учитываются один раз. Совпадение двух даш описывает один интервал.")}</small>
     {(timing?.windows ?? [row.year]).map((w,j)=>{
@@ -75,10 +75,10 @@ function Bala({strengths,locale}: {strengths:AnnualStrength[];locale:AstrologyLo
   </details>;
 }
 
-export function VarsheshaPanel(props: Props) {
+export function VarsheshaPanel(props: AnnualLordProps & {result:ReturnType<typeof varshesha>}) {
   const {row,siteZone,locale,question}=props;
   const {t,stamp,name}=labels(locale);
-  const result=varshesha(row);
+  const result=props.result;
   if (!result) return <small>{t("Check the seven annual positions.","Проверь семь годовых положений.")}</small>;
   const {strengths,choice}=result;
   const lord=choice?.lord;

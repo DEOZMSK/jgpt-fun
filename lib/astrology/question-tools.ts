@@ -1,9 +1,10 @@
 import type { VargaChart } from "./contracts";
+import { SAHAMS, type SahamId } from "./sahams";
 import { CLASSICAL, d1Links, type Lord } from "./d1-links";
 import { transitHouse } from "./transit-contract";
 import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v14";
+export const QUESTION_METHOD = "owner-d1-topics-v15";
 const annualName = /\b(?:var[sṣ]h?[aā]ph?al[aā]?|solar[ -]return|annual chart)\b|варша[ -]?пхал|солнечн[а-я]* возвращени|возвращени[а-я]* солнца|годов[а-я]* карт[ауые]/u;
 const munthaName = /(?:^|\P{L})(?:munth(?:[aā]|e[śs]h?[aā]?)|мунтх(?:[аиуе]|ой|еш[аиуе]?|ешей|ешем))(?!\p{L})/u;
 const muddaName = /(?:^|\P{L})(?:muddh?[aā](?:[ -]?da[sś]h?[aā])?|var[sṣ]h?[aā][ -]?vi[mṃṁ][sś]h?ottar[iī]|муддх?[ауые](?:[ -]?даш[аиуе])?|варша[ -]?вимшоттари)(?!\p{L})/u;
@@ -24,7 +25,7 @@ type Topic = "work" | "home" | "money" | "partner" | "education" | "self";
 
 // Explicit workshop hypotheses for review. These do not score outcomes or replace the reader's planner.
 const routes: { topic: Topic; match: RegExp; houses: number[]; role?: Role }[] = [
-  { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|run a team|head up|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
+  { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|(?:lead|manage|run) a team|head up|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
   { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|overseas|another country|home|rent\w*|flat|households?|housing)\b|переезд|переех|за границ|жиль|аренд|квартир|недвижим/u, houses: [4] },
   { topic: "money", match: /\b(?:money|financ\w*|income|pay(?:ing|ments?)?|salary|earnings|savings|expenses|rent\w*|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет|(?:^|\P{L})(?:за|вы)?плат(?:ить|ят|им|ит|ишь|ите|ил[аои]?|еж[а-я]*)(?!\p{L})/u, houses: [2] },
   { topic: "partner", match: /\b(?:marriage|marry|spouse|husband|wife|partner|relationships?|wedding)\b|брак|супруг|отношени|партн[её]р|замуж|женить|(?:^|\P{L})(?:муж[ауе]?|жен[аыеу])(?:$|\P{L})/u, houses: [7, 12], role: "DK" },
@@ -32,12 +33,36 @@ const routes: { topic: Topic; match: RegExp; houses: number[]; role?: Role }[] =
   { topic: "self", match: /\b(?:identity|personality|self|image|reputation|purpose)\b|личност|характер|призвани|репутаци|самореализаци/u, houses: [1], role: "AK" },
 ];
 
+const sahamName=/(?:^|\P{L})(?:sahams?|сахам(?:а|у|ов|ы|е|ами|ах)?)(?!\p{L})/u;
+function selectSahams(q:string,topics:Topic[]) {
+  const selected=new Set<SahamId>();
+  if (sahamName.test(q)) {
+    if (/pu[nṇ]ya|пунья|пунйа/u.test(q)) selected.add("punya");
+    if (/(?:^|\P{L})(?:karma|карм[аы])(?!\p{L})/u.test(q)) selected.add("karma");
+    if (/r[aā]jya|радж(?:ья|йа|я)/u.test(q)) selected.add("rajya");
+    if (/parade[sś]|de[sś]h?antara|парад[еэ]ш|дешантар/u.test(q)) selected.add("paradesa");
+    if (/(?:^|\P{L})(?:artha|артх[аы])(?!\p{L})/u.test(q)) selected.add("artha");
+    if (/viv[aā]ha|вивах/u.test(q)) selected.add("vivaha");
+    if (selected.size) return [...selected];
+    return /(?:^|\P{L})(?:sahams|сахам(?:ы|ов|ами|ах))(?!\p{L})/u.test(q) ? [...SAHAMS] : [];
+  }
+  if (/\b(?:abroad|overseas|another country|international relocation|emigrat\w*|foreign country)\b|за границ|за рубеж|в другую стран|в другой стран|эмиграц/u.test(q)) selected.add("paradesa");
+  if (topics.includes("work")) selected.add("karma");
+  if (/\b(?:leadership|promotion|lead a team|manage a team|run a team|head up|take charge)\b|руковод|повышени|возглав/u.test(q)) selected.add("rajya");
+  if (topics.includes("money")) selected.add("artha");
+  if (topics.includes("partner")) selected.add("vivaha");
+  return [...selected];
+}
+
 export function questionTools(chart: VargaChart, question: string) {
   const d1 = d1Links(chart);
   if (!d1) return null;
   const q = question.slice(0, 500).toLowerCase().replaceAll("ё", "е");
-  const asksVarsha = annualName.test(q) || munthaName.test(q) || muddaName.test(q) || patyayiniName.test(q) || tajikaName.test(q) || yearLordName.test(q) || contactName.test(q);
   const topics = routes.filter(r => r.match.test(q));
+  const sahamFocus=selectSahams(q,topics.map(r=>r.topic));
+  const asksVarsha = annualName.test(q) || munthaName.test(q) || muddaName.test(q) || patyayiniName.test(q) || tajikaName.test(q) || yearLordName.test(q) || contactName.test(q)
+    || sahamName.test(q) || sahamFocus.includes("paradesa");
+
   const selected = new Set(topics.flatMap(t => t.houses));
   for (const m of q.matchAll(/(?:^|[^\p{L}\d])(1[0-2]|[1-9])(?:st|nd|rd|th|[- ]?(?:й|го|му|ом))?\s+(?:house\b|дом(?:а|у|е|ом)?(?:$|\P{L}))/gu)) selected.add(Number(m[1]));
   for (const m of q.matchAll(/(?:\bhouse|дом)\s*№?\s*(1[0-2]|[1-9])(?![\p{L}\d])/gu)) selected.add(Number(m[1]));
@@ -89,7 +114,7 @@ export function questionTools(chart: VargaChart, question: string) {
     asksAshtottari: ashtottariName.test(q),
     asksChara: charaName.test(q),
     asksNavamsha: navamshaName.test(q),
-    asksVarsha,
+    asksVarsha, sahamFocus, asksSaham:sahamName.test(q),
     needsTiming: asksVarsha || navamshaName.test(q) || charaName.test(q) || ashtottariName.test(q) || /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q)
       || /\b(?:(?:tara|chandra)[ -]?bala|nava[ -]?tara)|(?:тара|чандра)[ -]?бал|нава[ -]?тар/u.test(q),
   };

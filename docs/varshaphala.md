@@ -95,6 +95,45 @@ The owner can expand the decision, all seven breakdowns and both annual timeline
 
 For each solar year clip both timelines to the requested half-open intervals. Count the lord at either level once per clock. Intersect the matching segments and join touching spans for shared time, even if the other level changes. Incomplete coverage stays unavailable. Agreement describes elapsed time only. A house linked through occupancy, rulership and Muntha remains a single link.
 
+## Annual sahams
+
+`annual-sahams-rao74-lahiri-v1` derives six points inside the owner workshop from
+the same annual Lahiri positions, ascendant and light at the chosen return site.
+It requires no additional request. See [Rao §28.8 and table 74](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=394).
+
+| Point | Workshop theme | A | B | Night |
+| --- | --- | --- | --- | --- |
+| Punya | General context | Moon | Sun | Reverse |
+| Karma | Work | Mars | Mercury | Reverse |
+| Rajya | Authority | Saturn | Sun | Reverse |
+| Paradesa | Foreign travel | H9 | Ruler of H9 | Keep |
+| Artha | Money | H2 | Ruler of H2 | Keep |
+| Vivaha | Marriage | Venus | Saturn | Reverse |
+
+1. Set C to the annual ascendant. Hn preserves its degree and advances n−1 signs.
+   Use classical sign rulers. Without reliable light, show only the two fixed rows.
+2. Swap A and B where indicated before testing the arc. Compute A − B + C,
+   adding 30° when C falls outside the forward arc B → A. Reduce modulo 360°.
+   We include endpoints and treat coincident endpoints as a zero-length arc.
+   Derive the whole-sign house and ruler before rounding for display.
+3. [Charak, chapter XI, item 30](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=85)
+   retains the daytime order for Vivaha. Show this night variant separately.
+   Only the main formula contributes to the ruler list. A different method
+   or a small time change near a boundary can change the ruler.
+4. Group by ruler within each solar year. Show the ruler's house, any verified
+   contact with the annual ascendant ruler at the return and its periods in
+   Mudda and Patyayini. Reuse the year-lord timeline when applicable. A contact
+   time is relative to the return. Period overlap measures shared clock time.
+   Neither dates a move or establishes an outcome.
+
+[Example 121](https://vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=396) gives Artha 212°30′
+from the printed operands. The same example recomputed from birth data with
+this profile gives about 212.42005°, a difference of −4.8 arcminutes.
+We retain the calculated inputs without fitting the result. The day test also
+reproduces Punya 15°16′ Leo using [Charak's printed positions](https://storage.yandexcloud.net/j108/library/l2nnkwz1/K.S._Charak_-_A_Textbook_of_Varshaphala.pdf#page=86).
+These checks cover arithmetic and selected reference cases. They do not
+establish agreement across schools or validate predictions.
+
 ## Evidence and limits
 
 The test suite checks both synthetic relocation charts, a leap-day birth, a sub-second split, zero degrees, opposite phase, alternating nodes, site changes and malformed data. It compares TT roots with Swiss `solcross`, a second algorithm on the same ephemeris. In the textbook example the workshop gives 04:41:12.345 IST on 8 March 2000, about 8.7 seconds before the published 04:41:21. The starting solar longitudes also differ. No calibration offset was applied. Independent agreement to the second remains unverified.
