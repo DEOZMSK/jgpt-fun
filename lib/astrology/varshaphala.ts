@@ -6,7 +6,7 @@ import { validContacts, type ReturnContacts } from "./tajika-contact";
 import { transitHouse } from "./transit-contract";
 import { VARGA_METHODS } from "./varga-methods";
 
-export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v3";
+export const VARSHA_METHOD = "varshaphala-lahiri-geocentric-whole-sign-v4";
 export const SIDEREAL_YEAR_DAYS = 365.25636; // For seeding and identifying crossings only.
 export type Site = { latitude: number; longitude: number };
 export type Bounds = { start: string; end: string };

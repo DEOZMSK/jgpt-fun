@@ -7,6 +7,7 @@ import { solarOverlap } from "../../../lib/astrology/varshaphala";
 import { varshesha } from "../../../lib/astrology/varshesha";
 import type { AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import { labels, localNoon } from "./annual-display";
+import { MediationPanel } from "./MediationPanel";
 import css from "./timing.module.css";
 
 type Props = {
@@ -136,6 +137,7 @@ export function TajikaPanel({row,locale,zone,instant,timing,question,pat,mudda}:
         <ul className={css.list}>{traced.map(inspect)}</ul>
         <small>{contacts.method}</small>
       </details>
+      <MediationPanel {...{row,pairs,locale,zone,outcome,lord,timing,question,pat,mudda}} />
       {["Moon",...(lord && lord!=="Moon" ? [lord] : [])].map(bodyName=>{
         const subset=traced.filter(p=>involves(p,bodyName));
         return <details key={bodyName}>

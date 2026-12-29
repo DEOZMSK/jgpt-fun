@@ -2,8 +2,8 @@ import { DateTime } from "luxon";
 import type { Lord } from "./d1-links";
 import { utcToJulianDays } from "./panchanga-core";
 import { lahiriMotion } from "./positions-core";
-import { CONTACT_LIMIT, CONTACT_METHOD, contactPairs, type Contact, type ReturnContacts } from "./tajika-contact";
-import type { TajikaPair } from "./tajika";
+import { CONTACT_LIMIT, CONTACT_METHOD, candidate, type Contact, type ReturnContacts } from "./tajika-contact";
+import { additionalLegs, MEDIATION_METHOD, tajikaAspects, type TajikaPair } from "./tajika";
 import type { SolarYear } from "./varshaphala";
 
 type Motion = {longitude:number;speed:number};
@@ -23,12 +23,17 @@ function first(lo:number,hi:number,found:(t:number)=>boolean) {
 // Follow the current arc only. An exact angle after a station, a sign
 // change or a reversal in relative motion belongs to a different arc.
 export function traceContact(pair:TajikaPair,epoch:number,sample:Sample):Contact {
+  if (!candidate(pair)) throw new RangeError("Invalid contact pair");
+  return traceEligible(pair,epoch,sample);
+}
+
+function traceEligible(pair:TajikaPair,epoch:number,sample:Sample):Contact {
   const {key,a,b,aspect}=pair;
   const direction=aspect?.phase==="separating" ? -1 : 1;
   const result=(event:Contact["event"],t:number,planet:Lord|null=null):Contact=>({
     key,event,at:new Date(epoch+direction*t).toISOString(),planet,
   });
-  if (!aspect || !aspect.withinMutual || aspect.kind==="semi-sextile") throw new RangeError("Invalid contact pair");
+  if (!aspect || aspect.kind==="semi-sextile") throw new RangeError("Invalid contact pair");
   if (aspect.phase==="exact" || aspect.phase==="steady") return result(aspect.phase,0);
   const bodies=[a,b];
   for (const p of bodies) if (Math.abs(p.speed)<=1e-9) return result("station",0,p.name);
@@ -95,9 +100,11 @@ export function returnContacts(year:Pick<SolarYear,"start"|"end"|"planets">):Ret
     }
     return value;
   };
-  const events=contactPairs(year).map((p):Contact=>{
-    try { return traceContact(p,epoch,sample); }
+  const pairs=tajikaAspects(year)?.pairs ?? [];
+  const trace=(p:TajikaPair):Contact=>{
+    try { return traceEligible(p,epoch,sample); }
     catch { return { key:p.key,event:"unavailable",at:null,planet:null }; }
-  });
-  return {method:CONTACT_METHOD,start:year.start,events};
+  };
+  return {method:CONTACT_METHOD,start:year.start,events:pairs.filter(candidate).map(trace),
+    mediation:{method:MEDIATION_METHOD,extra:additionalLegs(pairs).map(trace)}};
 }

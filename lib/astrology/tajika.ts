@@ -3,6 +3,7 @@ import { CLASSICAL, type Lord } from "./d1-links";
 import type { Bounds, SolarYear } from "./varshaphala";
 
 export const TAJIKA_METHOD = "tajika-lahiri-return-mutual-orb-v1";
+export const MEDIATION_METHOD = "tajika-charak-mediator-orb-v1";
 
 // Rao §28.2. Index by the shorter sign distance, never by the nearest angle.
 // The 2/12 semi-sextile is neutral. There is no 6/8 aspect in this profile.
@@ -48,6 +49,46 @@ function link(a: Body, b: Body) {
 }
 
 export type TajikaPair = ReturnType<typeof link>;
+
+// Charak ch. X uses traditional relative motion to classify the third
+// planet. Measured velocities still determine each physical contact.
+const order:Lord[]=["Moon","Mercury","Venus","Sun","Mars","Jupiter","Saturn"];
+
+function mediatorKind(a:number,m:number,b:number):"nakta"|"yamaya"|null {
+  if (m>Math.max(a,b)+precision) return "nakta";
+  if (m<Math.min(a,b)-precision) return "yamaya";
+  return null;
+}
+
+export function mediationCandidates(pairs:TajikaPair[]) {
+  const found=[];
+  const leg=(outer:Body,m:Lord)=>pairs.find(p=>
+    (p.a.name===m && p.b.name===outer.name) || (p.b.name===m && p.a.name===outer.name));
+  for (const outer of pairs) {
+    // 2/12 and 6/8 only. Missing the orb of a real aspect is insufficient.
+    if (outer.aspect && outer.aspect.kind!=="semi-sextile") continue;
+    const {a,b}=outer;
+    for (const m of order) {
+      const kind=mediatorKind(-order.indexOf(a.name),-order.indexOf(m),-order.indexOf(b.name));
+      if (!kind) continue;
+      const left=leg(a,m),right=leg(b,m);
+      if (!left || !right) continue;
+      const via=left.a.name===m ? left.a : left.b;
+      // Each leg uses the mediator's own deeptamsha, even if the other
+      // planet has a smaller orb. Never widen the ordinary pair list.
+      if (![left,right].every(p=>p.aspect && p.aspect.kind!=="semi-sextile" &&
+          p.aspect.deviation<=via.orb+precision)) continue;
+      const measured=mediatorKind(Math.abs(a.speed),Math.abs(via.speed),Math.abs(b.speed));
+      found.push({kind,outer,via,left,right,measured});
+    }
+  }
+  return found;
+}
+
+export function additionalLegs(pairs:TajikaPair[]) {
+  const needed=new Set(mediationCandidates(pairs).flatMap(c=>[c.left.key,c.right.key]));
+  return pairs.filter(p=>needed.has(p.key) && !p.aspect?.withinMutual);
+}
 
 /** The chart was validated by readMunthaYears. Only seven moving bodies
  * participate. Rebuild in canonical order so every pair appears once. */

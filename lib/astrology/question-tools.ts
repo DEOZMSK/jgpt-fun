@@ -4,7 +4,8 @@ import { CLASSICAL, d1Links, type Lord } from "./d1-links";
 import { transitHouse } from "./transit-contract";
 import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v15";
+export const QUESTION_METHOD = "owner-d1-topics-v16";
+const mediationName=/(?:^|\P{L})(?:nakt[aā]|yamay[aā]|накт(?:а|ы|у|е|ой)|яма(?:я|и|ю|е|ей))(?!\p{L})/u;
 const annualName = /\b(?:var[sṣ]h?[aā]ph?al[aā]?|solar[ -]return|annual chart)\b|варша[ -]?пхал|солнечн[а-я]* возвращени|возвращени[а-я]* солнца|годов[а-я]* карт[ауые]/u;
 const munthaName = /(?:^|\P{L})(?:munth(?:[aā]|e[śs]h?[aā]?)|мунтх(?:[аиуе]|ой|еш[аиуе]?|ешей|ешем))(?!\p{L})/u;
 const muddaName = /(?:^|\P{L})(?:muddh?[aā](?:[ -]?da[sś]h?[aā])?|var[sṣ]h?[aā][ -]?vi[mṃṁ][sś]h?ottar[iī]|муддх?[ауые](?:[ -]?даш[аиуе])?|варша[ -]?вимшоттари)(?!\p{L})/u;
@@ -61,7 +62,7 @@ export function questionTools(chart: VargaChart, question: string) {
   const topics = routes.filter(r => r.match.test(q));
   const sahamFocus=selectSahams(q,topics.map(r=>r.topic));
   const asksVarsha = annualName.test(q) || munthaName.test(q) || muddaName.test(q) || patyayiniName.test(q) || tajikaName.test(q) || yearLordName.test(q) || contactName.test(q)
-    || sahamName.test(q) || sahamFocus.includes("paradesa");
+    || sahamName.test(q) || sahamFocus.includes("paradesa") || mediationName.test(q);
 
   const selected = new Set(topics.flatMap(t => t.houses));
   for (const m of q.matchAll(/(?:^|[^\p{L}\d])(1[0-2]|[1-9])(?:st|nd|rd|th|[- ]?(?:й|го|му|ом))?\s+(?:house\b|дом(?:а|у|е|ом)?(?:$|\P{L}))/gu)) selected.add(Number(m[1]));
@@ -114,7 +115,7 @@ export function questionTools(chart: VargaChart, question: string) {
     asksAshtottari: ashtottariName.test(q),
     asksChara: charaName.test(q),
     asksNavamsha: navamshaName.test(q),
-    asksVarsha, sahamFocus, asksSaham:sahamName.test(q),
+    asksVarsha, sahamFocus, asksSaham:sahamName.test(q), asksMediation:mediationName.test(q),
     needsTiming: asksVarsha || navamshaName.test(q) || charaName.test(q) || ashtottariName.test(q) || /\b(?:when|now|timing|periods?|transit\w*|dasha\w*|next|in six months|six months later|20\d\d)\b|когда|сейчас|полгода|через шесть месяц|период|транзит|даш[аиу]/u.test(q)
       || /\b(?:(?:tara|chandra)[ -]?bala|nava[ -]?tara)|(?:тара|чандра)[ -]?бал|нава[ -]?тар/u.test(q),
   };

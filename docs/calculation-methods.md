@@ -32,7 +32,7 @@ aggregate strength. See P.V.R. Narasimha Rao, [tables 7–8](https://www.vedicas
 [section 7.3.5](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=83)
 and [the exchange example](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=143).
 
-`owner-d1-topics-v15` is a local bilingual keyword experiment. It maps work
+`owner-d1-topics-v16` is a local bilingual keyword experiment. It maps work
 to 10/AmK, home to 4, income to 2, partnership to 7/12/DK, education to 4/5
 and self to 1/AK. It selects the associated bhava arudhas, exchanges involving
 selected houses and directed links among distinct rulers. Arudha co-lords and
@@ -40,6 +40,7 @@ karaka ties keep their original conventions. Timing requires a separate check.
 Nava Tara, Tara Bala, Chandra Bala, Ashtottari, Chara Dasha and Navamsha Dasha queries also prompt for event timing.
 [Varshaphala](varshaphala.md) uses a separate Lahiri solar return for each overlapping year.
 [Six annual sahams](varshaphala.md#annual-sahams) show the topic, formula, distance to a sign boundary and shared rulers in the owner view.
+[Nakta and Yamaya](varshaphala.md#nakta-and-yamaya) separate the geometry of a third planet from exact contact times and a link to the annual ascendant ruler.
 The owner can inspect Muntha and its classical ruler at each return under
 `muntha-natal-lagna-solar-returns-v1`. This is one annual reference.
 [Annual Mudda Dasha](varshaphala.md#mudda-dasha) uses the natal D1 Moon
