@@ -4,7 +4,7 @@ import { CLASSICAL, d1Links, type Lord } from "./d1-links";
 import { transitHouse } from "./transit-contract";
 import { bhavaArudhas, charaKarakas, emptyArudhaSelection, KARAKA_ROLES } from "./karakas-arudhas";
 
-export const QUESTION_METHOD = "owner-d1-topics-v16";
+export const QUESTION_METHOD = "owner-d1-topics-v17";
 const mediationName=/(?:^|\P{L})(?:nakt[aā]|yamay[aā]|накт(?:а|ы|у|е|ой)|яма(?:я|и|ю|е|ей))(?!\p{L})/u;
 const annualName = /\b(?:var[sṣ]h?[aā]ph?al[aā]?|solar[ -]return|annual chart)\b|варша[ -]?пхал|солнечн[а-я]* возвращени|возвращени[а-я]* солнца|годов[а-я]* карт[ауые]/u;
 const munthaName = /(?:^|\P{L})(?:munth(?:[aā]|e[śs]h?[aā]?)|мунтх(?:[аиуе]|ой|еш[аиуе]?|ешей|ешем))(?!\p{L})/u;
@@ -22,15 +22,15 @@ const namedPlanets: Record<Lord, RegExp> = {
   Venus: /\bvenus\b|венер/u, Saturn: /\bsaturn\b|сатурн/u,
 };
 type Role = typeof KARAKA_ROLES[number];
-type Topic = "work" | "home" | "money" | "partner" | "education" | "self";
+export type Topic = "work" | "home" | "money" | "partner" | "education" | "self";
 
-// Explicit workshop hypotheses for review. These do not score outcomes or replace the reader's planner.
+// Shared topics describe the question. They do not decide which evidence a reader may receive.
 const routes: { topic: Topic; match: RegExp; houses: number[]; role?: Role }[] = [
-  { topic: "work", match: /\b(?:career|job|promotion|work|employer|business|leadership|profession|(?:lead|manage|run) a team|head up|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]/u, houses: [10], role: "AmK" },
-  { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|overseas|another country|home|rent\w*|flat|households?|housing)\b|переезд|переех|за границ|жиль|аренд|квартир|недвижим/u, houses: [4] },
-  { topic: "money", match: /\b(?:money|financ\w*|income|pay(?:ing|ments?)?|salary|earnings|savings|expenses|rent\w*|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет|(?:^|\P{L})(?:за|вы)?плат(?:ить|ят|им|ит|ишь|ите|ил[аои]?|еж[а-я]*)(?!\p{L})/u, houses: [2] },
-  { topic: "partner", match: /\b(?:marriage|marry|spouse|husband|wife|partner|relationships?|wedding)\b|брак|супруг|отношени|партн[её]р|замуж|женить|(?:^|\P{L})(?:муж[ауе]?|жен[аыеу])(?:$|\P{L})/u, houses: [7, 12], role: "DK" },
-  { topic: "education", match: /\b(?:education|stud(?:y|ies|ying)|school|university|college|learn\w*)\b|уч[её]б|учиться|образован|обучен|университет/u, houses: [4, 5] },
+  { topic: "work", match: /\b(?:careers?|jobs?|pay raise|a raise|offer pays|transfer(?:red)? overseas|promotion|work|workplace|employment|team lead|employer|business|leadership|profession|(?:lead(?:ing)?|manag(?:e|ing)|run(?:ning)?|head(?:ing)?|supervis(?:e|ing)) (?:a |the |my )?(?:team|branch|office)|head up|take charge)\b|работ|карьер|повышени|бизнес|руковод|должност|професси|команд[ау]|повысить зарплат|соглашусь на перевод|перевод по службе|возглав|ваканси|нанимател/u, houses: [10], role: "AmK" },
+  { topic: "home", match: /\b(?:move|moving|relocat\w*|abroad|overseas|another country|homes?|(?:buy|buying|sell|selling|rent|renting) (?:a |our |my |the )?house|property|living apart|live apart|two places|rent(?:al|s|ing|ed)?|leases?|flats?|apartments?|households?|housing)\b|переезд|переезж|переех|(?:покуп|куп|прод)[а-я]+ (?:свой |новый )?дом|за границ|за рубеж|другую стран|жиль|жить отдельно|аренд|квартир|недвижим/u, houses: [4] },
+  { topic: "money", match: /\b(?:money|financ\w*|income|pay(?:s|ing|ments?)?|paid|commission|wages?|bills?|a raise|leases?|salary|earnings|savings|expenses|costs?|mortgage|rent(?:al|s|ing|ed)?|budget|afford)\b|доход|деньг|денег|финанс|зарплат|расход|оплат|бюджет|аренд|затрат|(?:содержать|потянем ли мы|потяну ли я|оплачивать) (?:две|два|обе) (?:квартир|жил|семь)|(?:^|\P{L})(?:за|вы)?плат(?:ить|ят|им|ит|ишь|ите|ил[аои]?|еж[а-я]*)(?!\p{L})/u, houses: [2] },
+  { topic: "partner", match: /\b(?:marriage|marry|married|marrying|spouse|husband|wife|fianc[eé]e?|partner|relationships?|wedding)\b|брак|супруг|отношени|партн[её]р|замуж|женить|(?:^|\P{L})(?:муж[ауе]?|жен[аыеу])(?:$|\P{L})/u, houses: [7, 12], role: "DK" },
+  { topic: "education", match: /\b(?:education|stud(?:y|ies|ying)|school|university|college|academic|learning|learn)\b|уч[её]б|учиться|образован|обучен|университет/u, houses: [4, 5] },
   { topic: "self", match: /\b(?:identity|personality|self|image|reputation|purpose)\b|личност|характер|призвани|репутаци|самореализаци/u, houses: [1], role: "AK" },
 ];
 
@@ -55,14 +55,37 @@ function selectSahams(q:string,topics:Topic[]) {
   return [...selected];
 }
 
+export function workshopTopics(question: string) {
+  // Ignore explicitly excluded themes and common non-romantic uses of "partner".
+  const q = question.slice(0, 500).normalize("NFKC").toLowerCase().replaceAll("ё", "е")
+    .replace(/\bwork(?:ing)? (?:on|through) (?:my |our |a )?(?=relationships?|marriage|finances)/gu, "")
+    .replace(/работ[а-я]* над (?=отношения|браком|финансами)/gu, "")
+    .replace(/\b(?:career|professional) move\b(?! (?:abroad|overseas|to ))/gu, "career")
+    .replace(/(?:^|\P{L})(?:без|не) (?:отношени[а-я]+|брак[а-я]*|карьер[а-я]+|финанс[а-я]+)(?!\p{L})/gu, " ")
+    .replace(/\b(business|work|project|trading) partners?\b/gu, "$1")
+    .replace(/(?:делов|бизнес|рабоч)[а-я -]{0,5}партнер[а-я]*/gu, "бизнес")
+    .replace(/\b(?:not|ignore|exclude|skip|without discussing|do not discuss|don't discuss) (?:about )?(?:my )?(?:relationships?|marriage|partner|spouse|career|job|work|finances|money|housing|education)\b/gu, "")
+    .replace(/(?:не про|не о|без обсуждения|не обсуждай|исключи|не затрагивай) (?:мо[йеюих]+ )?(?:отношени|брак|супруг|работ|карьер|финанс|деньг|жиль|учеб)[а-я]*/gu, "");
+  return routes.filter(r => r.match.test(q));
+}
+
+function annualMethod(q: string) {
+  return annualName.test(q) || munthaName.test(q) || muddaName.test(q) || patyayiniName.test(q) ||
+    tajikaName.test(q) || yearLordName.test(q) || contactName.test(q) || sahamName.test(q) || mediationName.test(q);
+}
+
+// An explicit annual method is different from a general question about relocating abroad.
+export function namesWorkshopMethod(q: string) {
+  return annualMethod(q) || navamshaName.test(q) || charaName.test(q) || ashtottariName.test(q);
+}
+
 export function questionTools(chart: VargaChart, question: string) {
   const d1 = d1Links(chart);
   if (!d1) return null;
   const q = question.slice(0, 500).toLowerCase().replaceAll("ё", "е");
-  const topics = routes.filter(r => r.match.test(q));
+  const topics = workshopTopics(question);
   const sahamFocus=selectSahams(q,topics.map(r=>r.topic));
-  const asksVarsha = annualName.test(q) || munthaName.test(q) || muddaName.test(q) || patyayiniName.test(q) || tajikaName.test(q) || yearLordName.test(q) || contactName.test(q)
-    || sahamName.test(q) || sahamFocus.includes("paradesa") || mediationName.test(q);
+  const asksVarsha = annualMethod(q) || sahamFocus.includes("paradesa");
 
   const selected = new Set(topics.flatMap(t => t.houses));
   for (const m of q.matchAll(/(?:^|[^\p{L}\d])(1[0-2]|[1-9])(?:st|nd|rd|th|[- ]?(?:й|го|му|ом))?\s+(?:house\b|дом(?:а|у|е|ом)?(?:$|\P{L}))/gu)) selected.add(Number(m[1]));

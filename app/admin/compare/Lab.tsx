@@ -1,5 +1,7 @@
 "use client";
 
+import { selectionMessage } from "../../../lib/owner-selection";
+
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { READING_QUESTION_LIMIT } from "../../../lib/chat-thread";
@@ -84,7 +86,7 @@ export function Lab({ initial, choices, limit, month }: {
         body: JSON.stringify(id ? { turnId: id } : { question }),
       });
       const data = await response.json();
-      if (!response.ok || !data.run) { setError(errors[data.code] || fallback); return; }
+      if (!response.ok || !data.run) { setError(selectionMessage(data.code, true) || errors[data.code] || fallback); return; }
       const run: Comparison = data.run;
       setRuns(previous => [run, ...previous.filter(r => r.at !== run.at)]);
       setSelected(run.at);

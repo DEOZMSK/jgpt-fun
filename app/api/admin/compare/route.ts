@@ -4,7 +4,6 @@ import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { acquireChatThread, readChatTurn } from "../../../../lib/chat-history-storage";
 import { interpretationEvidence, readingProviderKey } from "../../../../lib/chat-interpretation";
 import { readingAudit } from "../../../../lib/chat-reading-audit";
-import { planReading } from "../../../../lib/chat-reading-plan";
 import { archivedReading, validReadingSource } from "../../../../lib/chat-reading-source";
 import { chatReadingFingerprint, readChatReading } from "../../../../lib/chat-reading-storage";
 import { claimComparison, readComparisons } from "../../../../lib/comparison-storage";
@@ -35,8 +34,9 @@ async function prepare(key: string, input: ComparisonInput, now: Date) {
   if (!birth) return null;
   const chart = await readChatReading(key, chatReadingFingerprint(birth), 2);
   if (!chart) return null;
-  const { calculateReadingSource } = await import("../../../../lib/chat-reading-calculation");
-  const source = calculateReadingSource(chart, planReading(input.question, now, birth.timezone), birth, now);
+  const { calculateOwnerSource } = await import("../../../../lib/chat-reading-calculation");
+  const source = calculateOwnerSource(chart, input.question, birth, now);
+  if (typeof source === "string") return source;
   const archive = validReadingSource(source) && archivedReading(chart.facts, source);
   return archive ? { question: input.question, archive } : null;
 }
@@ -93,6 +93,7 @@ export async function POST(request: Request) {
     if (existing) return reply("saved", 200, existing);
     if (runs.length >= COMPARISONS_PER_MONTH) return reply("limit", 429);
     const prepared = await prepare(key, input, now);
+    if (typeof prepared === "string") return reply(prepared, 422);
     if (!prepared) return reply("chart", 409);
     const { question, archive } = prepared;
     const facts = interpretationEvidence(archive);

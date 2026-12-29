@@ -32,7 +32,7 @@ aggregate strength. See P.V.R. Narasimha Rao, [tables 7–8](https://www.vedicas
 [section 7.3.5](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=83)
 and [the exchange example](https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf#page=143).
 
-`owner-d1-topics-v16` is a local bilingual keyword experiment. It maps work
+`owner-d1-topics-v17` is a bilingual rule-based selector. It maps work
 to 10/AmK, home to 4, income to 2, partnership to 7/12/DK, education to 4/5
 and self to 1/AK. It selects the associated bhava arudhas, exchanges involving
 selected houses and directed links among distinct rulers. Arudha co-lords and
@@ -55,8 +55,27 @@ against the ephemeris and expose interruptions and lunar cases to the owner.
 [Varshesha](varshaphala.md#varshesha-and-panchavargiya-bala) adds the annual
 five-part strengths, day/night offices and year ruler coverage in both clocks.
 The natal Vimshottari and Yogini settings are unchanged.
-This mapping is a product hypothesis. No question, result or flag is persisted,
-forwarded to the public chat or sent to a model. No historical replay changes.
+Editing the workshop question stays local. A submitted owner chat question
+uses the same topic rules as the workshop. Fresh owner comparisons use this
+selection too. A comparison of an archived answer reads its original inputs.
+Ordinary accounts retain their existing planner.
+
+The server selects D1 and up to four divisions. Work uses D10, housing D4,
+money D2, relationships D9, education D24 and children D7. Explicit divisions
+take priority. A time-specific topic can add current Vimshottari, Yogini
+and one geocentric transit snapshot. Explicit timing tools take priority.
+A single snapshot cannot represent a requested interval. Recognized unsupported
+methods, ambiguous dates, missing coverage and oversized selections return
+clarification before quota reservation and inference. English and Russian
+rules are finite and can miss paraphrases.
+
+The provider sees the original question, existing conversation context and
+selected evidence. No model call plans the tools. New private owner receipts
+bind the selection and its method versions to the source snapshot. The owner
+can distinguish supplied tables from individually cited rows. Supplementary
+D1 rulers, arudhas and karakas stay in that private audit, outside the provider
+payload and citation list. Ties are left unresolved. Historical answers retain
+their original format and checksum.
 
 The [owner strength profile](workshop-strength.md) explains the six planetary
 components, house strengths, aspects, temporal limits, related divisional

@@ -13,11 +13,63 @@ import type { ReadingTransit } from "../../../../../lib/chat-reading-source";
 import { isReadingTurnId, type StoredReadingTurn } from "../../../../../lib/chat-thread";
 import { authProjectId, requireLabOwner } from "../../../../../lib/lab-auth";
 import { accountStorageKey } from "../../../../../lib/lab-storage";
+import { topicCharts, type ReadingTopic } from "../../../../../lib/owner-selection";
 
 export const dynamic = "force-dynamic";
 
 const displayUtc = (iso: string) => iso.replace("T", " ").slice(0, -1);
 const utc = (iso: string) => <time dateTime={iso}>{displayUtc(iso)}</time>;
+
+type Audit = Extract<NonNullable<ReturnType<typeof readingAudit>>, { format: 2 }>;
+
+function ToolSelection({ audit, locale }: { audit: Audit; locale: AstrologyLocale }) {
+  const pick = audit.selection;
+  if (!pick) return null;
+  const t = (en: string, ru: string) => locale === "ru" ? ru : en;
+  const names: Record<ReadingTopic, string> = {
+    work: t("Career", "Работа"), home: t("Home and relocation", "Жильё и переезд"),
+    money: t("Money", "Деньги"), partner: t("Relationship", "Отношения"),
+    children: t("Children", "Дети"), education: t("Education", "Образование"), self: t("Self", "Самопознание"),
+  };
+  const cited = audit.claims?.flatMap(c => c.sources.map(s => s.id)) ?? [];
+  const entries = audit.charts.map(({ varga }) => {
+    const reason = pick.topics.filter(topic => topicCharts[topic] === varga).map(topic => names[topic]);
+    const fallback = varga === "D1" ? t("Birth chart", "Натальная карта") : t("Explicit request", "По запросу");
+    return { tool: String(varga), reason: reason.join(", ") || fallback, used: cited.some(id => id.startsWith(varga + "-")) };
+  });
+  for (const d of audit.dashas) entries.push({
+    tool: d.system === "yogini" ? t("Yogini", "Йогини") : t("Vimshottari", "Вимшоттари"),
+    reason: t("Active periods", "Действующие периоды"), used: cited.some(id => id.startsWith(d.system + "-")),
+  });
+  if (audit.transit) entries.push({
+    tool: audit.transit.kind === "sade-sati" ? t("Sade Sati", "Саде-Сати") : t("Transits", "Транзиты"),
+    reason: audit.transit.kind === "moment" ? t("Single instant", "Один момент") : t("Event window", "Интервал событий"),
+    used: cited.some(id => /^(transit-|sade-sati-)/u.test(id)),
+  });
+  const n = (value: string) => astrologyName(value, locale);
+  const uncertain = t("Undetermined", "Неоднозначно");
+  return <section>
+    <h2>{t("How the tools were selected", "Как выбраны расчёты")}</h2>
+    {pick.origin === "follow-up" && <p>{t("This continues the previous question.", "Продолжение предыдущего вопроса.")}</p>}
+    {pick.origin === "named" && <p>{t("Your requested divisions took priority.", "Выбранные вручную варги имеют приоритет.")}</p>}
+    {pick.timing === "moment" && <p>{t("Timing was requested. The periods and positions describe one instant.",
+      "В вопросе указан срок. Периоды и положения проверены на один момент.")}</p>}
+    <ul className={reading.tools}>{entries.map(item => <li key={item.tool}>
+      <span><b>{item.tool}</b> · {item.reason}</span>
+      <small>{item.used ? t("Cited", "Есть ссылка") : t("Supplied, not cited", "Передано без ссылки")}</small>
+    </li>)}</ul>
+    {(pick.houses.length > 0 || pick.roles.length > 0) && <details>
+      <summary>{t("Additional D1 checks for the owner", "Дополнительная сверка D1 для владельца")}</summary>
+      <p>{t("These workshop results were not sent to the model.", "Эти результаты мастерской не передавались модели.")}</p>
+      <ul>{pick.houses.map(h => <li key={h.house}>
+        {t("House", "Дом")} {h.house} · <a href={`#fact-D1-${h.lord}`}>{n(h.lord)}</a>
+        {" · A"}{h.house}{h.house === 12 ? " (UL)" : ""} · {h.projection === null ? uncertain : n(SIGNS[h.projection])}
+      </li>)}
+      {pick.roles.map(r => <li key={r.role}>{r.role} · {r.planet ? <a href={`#fact-D1-${r.planet}`}>{n(r.planet)}</a> : uncertain}</li>)}</ul>
+      <code>{Object.values(pick.methods).join(" · ")}</code>
+    </details>}
+  </section>;
+}
 
 function PeriodTable({ periods, locale, title, system }: {
   system?: string;
@@ -140,6 +192,7 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
         {unavailable && <p role="status">{t("The saved calculation is temporarily unavailable.", "Сохранённый расчёт временно недоступен.")}</p>}
         {!unavailable && !audit && <p role="status">{t("The saved calculation for this answer could not be verified.", "Сохранённый расчёт для этого ответа не удалось подтвердить.")}</p>}
         {audit?.format === 2 && <>
+          <ToolSelection audit={audit} locale={locale} />
           <p><code>{audit.version}</code> · Swiss Ephemeris {audit.engineVersion}</p>
           {audit.notices.length > 0 && <ul>{audit.notices.map(notice => <li key={notice}>{notice}</li>)}</ul>}
           {audit.charts.map(({ varga, rows }) => <section key={varga} aria-label={varga}>

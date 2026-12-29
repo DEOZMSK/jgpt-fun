@@ -3,6 +3,7 @@ import { DASHA_LEVELS, DASHA_RULES } from "./astrology/dasha";
 import { EVENT_PLANETS } from "./astrology/year-transit-contract";
 import { MAX_READING_CHARTS, MAX_READING_EVENTS } from "./chat-reading-plan";
 import { isRecord } from "./chat-thread";
+import { validOwnerSelection, type OwnerSelection } from "./owner-selection";
 
 export type ReadingDasha = { system: DashaSystem; method: string; at: string; periods: readonly DashaPeriod[] };
 type TransitMethod = { version: string; method: string; engineVersion: string };
@@ -19,6 +20,7 @@ export type ReadingTransit = TransitMethod & (
 export type ReadingArchiveSource = {
   format: 2; asOf: string; digest: string; charts: Varga[];
   dashas: ReadingDasha[]; transit?: ReadingTransit; notices: string[];
+  selection?: OwnerSelection;
 };
 
 export const chartNames = ["Lagna", ...DASHA_RULES.vimshottari.lords];
@@ -77,6 +79,7 @@ function validTransit(v: unknown): v is ReadingTransit {
 
 export function validReadingSource(value: unknown): value is ReadingArchiveSource {
   if (!isRecord(value) || value.format !== 2 || !instant(value.asOf) ||
+      (value.selection !== undefined && !validOwnerSelection(value.selection, chartNames)) ||
       typeof value.digest !== "string" || !/^[a-f0-9]{64}$/.test(value.digest) ||
       !Array.isArray(value.charts) || value.charts[0] !== "D1" || value.charts.length > MAX_READING_CHARTS ||
       new Set(value.charts).size !== value.charts.length || !value.charts.every(v => VARGAS.some(id => id === v)) ||
@@ -111,6 +114,6 @@ export function archivedReading(facts: unknown, source: ReadingArchiveSource) {
     if (!validTimeline(timeline, section.system) || section.method !== timeline.method) return null;
     dashas.push({ ...section, timeline: timeline.periods });
   }
-  return { version: facts.version, engineVersion: facts.engineVersion, charts, dashas,
+  return { version: facts.version, engineVersion: facts.engineVersion, charts, dashas, selection: source.selection,
     asOf: source.asOf, transit: source.transit, notices: source.notices };
 }

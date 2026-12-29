@@ -17,6 +17,7 @@ export function readingAudit(turn: StoredReadingTurn, chart: { facts: unknown; d
   const source = turn.source ?? null;
   if (source && "format" in source) {
     if (!validReadingSource(source) || source.digest !== chart.digest || source.asOf > turn.at) return null;
+    if (source.selection && !turn.trace) return null;
     const audit = archivedReading(facts, source);
     if (!audit) return null;
     const claims = turn.trace === undefined ? null :

@@ -16,7 +16,7 @@ function fingerprint(parts: unknown[]) {
 // Stable for the same saved inputs. Never send the calculation or chart key to the provider.
 function calculationId(a: Archive, chartKey: string, digest: string) {
   return fingerprint(["reading-evidence-v1", chartKey, digest, a.version, a.engineVersion,
-    a.asOf, a.charts, a.dashas, a.transit, a.notices]);
+    a.asOf, a.charts, a.dashas, a.transit, a.notices, ...(a.selection ? [a.selection] : [])]);
 }
 
 export function bindClaims(archive: Archive, request: Request, digest: string) {

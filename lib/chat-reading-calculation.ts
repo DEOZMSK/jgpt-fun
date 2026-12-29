@@ -11,6 +11,8 @@ import { calculateYearTransits } from "./astrology/year-transit-core";
 import type { ChatBirth } from "./chat-birth";
 import { MAX_READING_EVENTS, type planReading } from "./chat-reading-plan";
 import { isRecord } from "./chat-thread";
+import { ownerSelection, planOwnerReading } from "./owner-reading-plan";
+import type { SelectionIssue } from "./owner-selection";
 import { instant as validInstant, validChart, validTimeline, type ReadingArchiveSource, type ReadingTransit } from "./chat-reading-source";
 
 export function calculateChatReadingFacts(birth: ChatBirth) {
@@ -95,4 +97,18 @@ export function calculateReadingSource(chart: { facts: unknown; digest: string }
     notices.push(`Only the first ${transit.events.length} of ${transit.matched} matching events were supplied. Ask for a month or a specific planet.`);
   }
   return { format: 2, asOf: now.toISOString(), digest, charts: plan.charts, dashas: sections, transit, notices };
+}
+
+export function calculateOwnerSource(chart: { facts: unknown; digest: string }, question: string,
+  birth: ChatBirth, now: Date, previous?: ReadingArchiveSource): ReadingArchiveSource | SelectionIssue {
+  const selected = planOwnerReading(question, now, birth.timezone, previous);
+  if ("issue" in selected) return selected.issue;
+  const { plan, selection } = selected;
+  const source = calculateReadingSource(chart, plan, birth, now);
+  if (source.dashas.length !== plan.systems.length || source.dashas.some(d => d.periods.length !== plan.levels) ||
+      source.transit?.kind !== plan.mode || (source.transit?.kind === "year" && !source.transit.events.length) ||
+      (source.transit?.kind === "sade-sati" && !source.transit.intervals.length)) return "reading_coverage";
+  if (!isRecord(chart.facts) || !validChart(chart.facts.natal, "natal-sidereal")) throw new Error("Missing D1");
+  source.selection = ownerSelection(chart.facts.natal, question, selection, previous);
+  return source;
 }

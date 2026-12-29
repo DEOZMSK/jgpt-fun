@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { selectionMessage } from "../../lib/owner-selection";
 import { isHistoryCursor, isReadingTurn, READING_QUESTION_LIMIT, type ReadingTurn } from "../../lib/chat-thread";
 import { readReading, readingStreamType, type ReadingProgress } from "../../lib/reading-progress";
 import { ChatHeader } from "./ChatHeader";
@@ -155,7 +156,7 @@ export function AskReading({ account, children, initialHistory, initialOlderThan
           setHistory(received);
           setOlderThan(isHistoryCursor(result.olderThan) ? result.olderThan : null);
         }
-        setError(messages[result?.code] || unavailable);
+        setError(selectionMessage(result?.code, /\p{Script=Cyrillic}/u.test(submitted)) || messages[result?.code] || unavailable);
       }
     } catch {
       setError(unavailable);

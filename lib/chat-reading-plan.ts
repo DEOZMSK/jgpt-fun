@@ -111,6 +111,7 @@ export function planReading(question: string, now: Date, timezone: string, previ
     notices.push("No clock time was specified. The selected periods or transit positions use noon in the applicable time zone.");
   }
   const depth = followUp && !dasha && !vim && !yogini ? Math.max(levels, ...(previous?.dashas.map(section => section.periods.length) ?? [])) : levels;
-  return { charts, systems, levels: depth, mode, date, eventKind, planets: allPlanets ? [...EVENT_PLANETS] : planets.length ? planets :
+  const requested = { explicit, unknown, followUp, unsupportedDasha, periods: vim || yogini || dasha, transits: transits || sade };
+  return { requested, charts, systems, levels: depth, mode, date, eventKind, planets: allPlanets ? [...EVENT_PLANETS] : planets.length ? planets :
     (inherited === "year" && previous?.transit?.kind === "year" ? previous.transit.planets : [...yearPlanets]), notices };
 }

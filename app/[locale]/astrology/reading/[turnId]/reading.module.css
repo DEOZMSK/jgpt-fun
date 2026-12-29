@@ -16,6 +16,18 @@
   overflow-wrap: anywhere;
 }
 .original { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools { list-style: none; padding: 0; max-width: 68ch; }
+.tools li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .1rem 1rem;
+  padding: .55rem 0;
+  border-bottom: 1px solid #dbe1e8;
+}
+.tools small { color: #49566b; }
+.audit details code { overflow-wrap: anywhere; }
 .audit tr { scroll-margin-top: 5rem; }
 .audit tr:target > * {
   background: #e1efff;

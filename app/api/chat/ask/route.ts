@@ -82,7 +82,7 @@ export async function POST(request: Request) {
 
     phase = "input_facts";
     const asOf = new Date();
-    const { calculateChatReadingFacts, calculateReadingSource } = await import("../../../../lib/chat-reading-calculation");
+    const { calculateChatReadingFacts, calculateReadingSource, calculateOwnerSource } = await import("../../../../lib/chat-reading-calculation");
     let chart = await readChatReading(key, chartKey, 2);
     if (!chart && await hasChatReading(key, birth)) {
       await saveChatReading(key, birth, calculateChatReadingFacts(birth));
@@ -90,8 +90,11 @@ export async function POST(request: Request) {
     }
     if (!chart) return reply("calculation_required", 409);
     const last = turns.filter(turn => turn.chartKey === chartKey).at(-1)?.source;
-    const plan = planReading(input.question, asOf, birth.timezone, validReadingSource(last) ? last : undefined);
-    const source = calculateReadingSource(chart, plan, birth, asOf);
+    const previous = validReadingSource(last) ? last : undefined;
+    const source = user.owner
+      ? calculateOwnerSource(chart, input.question, birth, asOf, previous)
+      : calculateReadingSource(chart, planReading(input.question, asOf, birth.timezone, previous), birth, asOf);
+    if (typeof source === "string") return reply(source, 422);
     const archive = validReadingSource(source) && archivedReading(chart.facts, source);
     if (!archive) throw new Error("Selected facts could not be verified");
     const evidence = user.owner
