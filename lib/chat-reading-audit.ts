@@ -1,5 +1,7 @@
 import type { DashaPeriod } from "./astrology/contracts";
 import { DASHA_RULES } from "./astrology/dasha";
+import { interpretationEvidence } from "./chat-interpretation";
+import { verifyClaims } from "./reading-claims";
 import { archivedReading, instant, validChart, validPeriod, validReadingSource } from "./chat-reading-source";
 import { isRecord, type StoredReadingTurn } from "./chat-thread";
 
@@ -16,8 +18,13 @@ export function readingAudit(turn: StoredReadingTurn, chart: { facts: unknown; d
   if (source && "format" in source) {
     if (!validReadingSource(source) || source.digest !== chart.digest || source.asOf > turn.at) return null;
     const audit = archivedReading(facts, source);
-    return audit && { format: 2 as const, ...audit };
+    if (!audit) return null;
+    const claims = turn.trace === undefined ? null :
+      verifyClaims(turn, audit, chart.digest, interpretationEvidence(audit).labels);
+    if (turn.trace !== undefined && !claims) return null;
+    return { format: 2 as const, ...audit, claims };
   }
+  if (turn.trace !== undefined) return null;
   if (source && (source.digest !== chart.digest || !instant(source.asOf) || source.asOf > turn.at ||
       !Array.isArray(source.periods) || source.periods.length > 2 || !source.periods.every((period, index) =>
         isRecord(period) && period.id === (index === 0 ? "Mahadasha" : "Antardasha") &&

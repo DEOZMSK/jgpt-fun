@@ -11,7 +11,7 @@ import { degreeLabel, PLANET_SHORT } from "./AstrologyChart";
 import styles from "./workspace.module.css";
 import { TermHint, karakaHint } from "./TermHint";
 
-function ChartFactsTableView({ facts, locale, natal, compact = false, natalChart }: { facts: readonly ChartFact[]; locale: AstrologyLocale; natal: boolean; compact?: boolean; natalChart?: VargaChart }) {
+function ChartFactsTableView({ facts, locale, natal, compact = false, anchorPrefix, natalChart }: { facts: readonly ChartFact[]; locale: AstrologyLocale; natal: boolean; compact?: boolean; anchorPrefix?: string; natalChart?: VargaChart }) {
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
   const n = (name: string) => name === "Lagna" ? t("Lagna", "Лагна") : astrologyName(name, locale);
   const roles = natalChart ? Object.fromEntries(charaKarakas(natalChart).rows.flatMap(row => row.planets.map(p => [p.name, row.role]))) : {};
@@ -28,7 +28,7 @@ function ChartFactsTableView({ facts, locale, natal, compact = false, natalChart
     <caption>{natal ? t("Natal sidereal positions · D1", "Натальные сидерические положения · D1") : t("Divisional positions · symbolic transformation", "Положения дробной карты · символическое преобразование")}</caption>
     <thead><tr><th>{t("Object", "Объект")}</th><th>{t("Sign", "Знак")}</th><th>{t("Degree in sign", "Градус в знаке")}</th><th>{t("Longitude", "Долгота")}</th><th>{t("House", "Дом")}</th>
       {natal && <><th>{t("Speed °/day", "Скорость °/сут")}</th><th>{t("Motion", "Движение")}</th><th>{t("Nakshatra / pada", "Накшатра / пада")}</th></>}<th>{t("Basis", "Основание")}</th></tr></thead>
-    <tbody>{facts.map(f => <tr key={f.ref} data-fact-ref={f.ref}><th scope="row">{n(f.name)}</th><td>{n(SIGNS[f.sign])}</td><td>{degreeLabel(f.longitude)}{marker(f)}</td><td>{f.longitude.toFixed(8)}°</td><td>{f.house}</td>
+    <tbody>{facts.map(f => <tr key={f.ref} id={anchorPrefix && anchorPrefix + f.name} data-fact-ref={f.ref}><th scope="row">{n(f.name)}</th><td>{n(SIGNS[f.sign])}</td><td>{degreeLabel(f.longitude)}{marker(f)}</td><td>{f.longitude.toFixed(8)}°</td><td>{f.house}</td>
       {natal && <><td>{f.speed?.toFixed(8) ?? "—"}</td><td>{f.retrograde === null ? "—" : f.retrograde ? t("Retrograde", "Ретроградное") : t("Direct", "Прямое")}</td><td>{f.nakshatra ? n(f.nakshatra) : "—"} / {f.pada ?? "—"}</td></>}
       <td><details><summary>{t("Reference", "Ссылка")}</summary><code>{f.ref}</code>{f.basisRef && <p>{f.basisRef}</p>}<p>{f.method}</p></details></td></tr>)}</tbody>
   </table></div>;

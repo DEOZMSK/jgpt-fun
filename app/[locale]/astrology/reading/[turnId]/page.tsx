@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChartFactsTable } from "../../../../en/astrology/ChartFactsTable";
 import styles from "../../../../en/astrology/workspace.module.css";
+import reading from "./reading.module.css";
 import { SIGNS } from "../../../../../lib/astrology/contracts";
 import { DASHA_LEVELS } from "../../../../../lib/astrology/dasha";
 import { astrologyName, type AstrologyLocale } from "../../../../../lib/astrology/workspace-copy";
@@ -18,7 +19,8 @@ export const dynamic = "force-dynamic";
 const displayUtc = (iso: string) => iso.replace("T", " ").slice(0, -1);
 const utc = (iso: string) => <time dateTime={iso}>{displayUtc(iso)}</time>;
 
-function PeriodTable({ periods, locale, title }: {
+function PeriodTable({ periods, locale, title, system }: {
+  system?: string;
   periods: readonly { id?: string; lord: string; start: string; end: string }[];
   locale: AstrologyLocale;
   title: string;
@@ -29,7 +31,7 @@ function PeriodTable({ periods, locale, title }: {
       <caption>{title} · UTC</caption>
       <thead><tr><th scope="col">{ru ? "Период" : "Period"}</th>
         <th scope="col">{ru ? "Начало" : "Start"}</th><th scope="col">{ru ? "Конец" : "End"}</th></tr></thead>
-      <tbody>{periods.map(({ id, lord, start, end }) => <tr key={`${id ?? lord}/${start}`}>
+      <tbody>{periods.map(({ id, lord, start, end }) => <tr key={`${id ?? lord}/${start}`} id={system && `fact-${system}-${id}`}>
         <th scope="row">{id ? `${astrologyName(id, locale)} · ` : ""}{astrologyName(lord, locale)}</th>
         <td><time dateTime={start}>{displayUtc(start)}</time></td>
         <td><time dateTime={end}>{displayUtc(end)}</time></td>
@@ -42,7 +44,7 @@ function TransitAudit({ transit, locale }: { transit: ReadingTransit; locale: As
   const t = (en: string, ru: string) => locale === "ru" ? ru : en;
   const n = (name: string) => astrologyName(name, locale);
   const sign = (index: number) => n(SIGNS[index]);
-  const metadata = <p><code>{transit.method}</code> · Swiss Ephemeris {transit.engineVersion}
+  const metadata = <p><code>{transit.method}</code> · {transit.version} · Swiss Ephemeris {transit.engineVersion}
     {"nodes" in transit && <> · {transit.nodes === "true" ? t("True nodes", "Истинные узлы") : t("Mean nodes", "Средние узлы")}</>}</p>;
   if (transit.kind === "moment") return <section>
     <h2>{t("Transit positions", "Положения транзитов")}</h2>
@@ -51,7 +53,7 @@ function TransitAudit({ transit, locale }: { transit: ReadingTransit; locale: As
       <thead><tr><th>{t("Planet", "Планета")}</th><th>{t("Sign", "Знак")}</th><th>{t("Degree", "Градус")}</th>
         <th>{t("Motion", "Движение")}</th><th>{t("House from natal Lagna", "Дом от натальной лагны")}</th>
         <th>{t("House from natal Moon", "Дом от натальной Луны")}</th></tr></thead>
-      <tbody>{transit.positions.map(p => <tr key={p.planet}><th scope="row">{n(p.planet)}</th>
+      <tbody>{transit.positions.map(p => <tr key={p.planet} id={`fact-transit-${p.planet}`}><th scope="row">{n(p.planet)}</th>
         <td>{sign(p.sign)}</td><td title={String(p.degree)}>{p.degree.toFixed(8)}°</td>
         <td>{p.retrograde ? t("Retrograde", "Ретроградное") : t("Direct", "Прямое")}</td>
         <td>{p.fromLagna}</td><td>{p.fromMoon}</td></tr>)}</tbody>
@@ -65,7 +67,7 @@ function TransitAudit({ transit, locale }: { transit: ReadingTransit; locale: As
     <div className={styles.tableScroll}><table>
       <thead><tr><th>{t("Planet", "Планета")}</th><th>{t("Event", "Событие")}</th><th>UTC</th>
         <th>{t("Signs", "Знаки")}</th><th>{t("Motion after event", "Движение после события")}</th></tr></thead>
-      <tbody>{transit.events.map((e, i) => <tr key={i}><th scope="row">{n(e.planet)}</th>
+      <tbody>{transit.events.map((e, i) => <tr key={i} id={`fact-transit-event-${i + 1}`}><th scope="row">{n(e.planet)}</th>
         <td>{e.kind === "ingress" ? t("Ingress", "Переход в знак") : t("Station", "Станция")}</td>
         <td>{utc(e.at)}</td><td>{sign(e.fromSign)} → {sign(e.toSign)}</td>
         <td>{e.direction === "direct" ? t("Direct", "Прямое") : t("Retrograde", "Ретроградное")}</td></tr>)}</tbody>
@@ -76,7 +78,7 @@ function TransitAudit({ transit, locale }: { transit: ReadingTransit; locale: As
     <div className={styles.tableScroll}><table>
       <thead><tr><th>{t("Saturn house from Moon", "Дом Сатурна от Луны")}</th><th>{t("Sign", "Знак")}</th>
         <th>{t("Start (UTC)", "Начало (UTC)")}</th><th>{t("End (UTC)", "Конец (UTC)")}</th></tr></thead>
-      <tbody>{transit.intervals.map(i => <tr key={i.start}><th scope="row">{i.phase}</th><td>{sign(i.sign)}</td>
+      <tbody>{transit.intervals.map((i, index) => <tr key={i.start} id={`fact-sade-sati-${index + 1}`}><th scope="row">{i.phase}</th><td>{sign(i.sign)}</td>
         <td>{utc(i.start)}{i.clippedStart && <> · {t("range start", "граница диапазона")}</>}</td>
         <td>{utc(i.end)}{i.clippedEnd && <> · {t("range end", "граница диапазона")}</>}</td></tr>)}</tbody>
     </table></div>
@@ -109,11 +111,28 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
         <span aria-hidden="true">›</span>
         <Link href={`/chat?turn=${turnId}#${turnId}`}>{t("Back to the answer", "К ответу в чате")}</Link>
       </nav>
-      <div className={styles.referenceContent}>
+      <div className={`${styles.referenceContent} ${reading.audit}`}>
         <h1>{t("Calculation used in the answer", "Расчёт, использованный в ответе")}</h1>
         {turn && <>
           <p>{turn.question}</p>
-          {turn.basis.length > 0 && <section aria-label={t("References in the answer", "Ссылки из ответа")}>
+          {audit?.format === 2 && audit.claims?.length ? <section>
+            <h2>{t("Answer and calculation sources", "Ответ и основания каждого тезиса")}</h2>
+            <p>{t("Saved calculation", "Сохранённый расчёт")} · {utc(audit.asOf)} UTC</p>
+            <p>{t("Follow a link to the exact row. The links verify the inputs. The interpretation still needs review.",
+              "По ссылке откроется строка расчёта. Система сверяет исходные данные. Смысл трактовки нужно оценить отдельно.")}</p>
+            <ol className={reading.claims}>
+              {audit.claims.map(({ text, sources }, i) => <li key={i}>
+                <p>{text}</p>
+                {sources.map(({ id, label }) => <a key={id} href={`#fact-${id}`}>{label}</a>)}
+              </li>)}
+            </ol>
+          </section> : audit && <section>
+            <h2>{t("Saved answer", "Сохранённый ответ")}</h2>
+            <p className={reading.original}>{turn.answer}</p>
+            <p>{turn.trace ? t("Clarification only. No interpretation was made.", "Только запрос уточнения, без трактовки.")
+              : t("No individual claim links were recorded.", "Связи отдельных тезисов с расчётами не записаны.")}</p>
+          </section>}
+          {audit && !turn.trace && turn.basis.length > 0 && <section aria-label={t("References in the answer", "Ссылки из ответа")}>
             <h2>{t("References in the answer", "Ссылки из ответа")}</h2>
             <ul>{turn.basis.map((fact, index) => <li key={index}>{fact}</li>)}</ul>
           </section>}
@@ -124,14 +143,14 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
           <p><code>{audit.version}</code> · Swiss Ephemeris {audit.engineVersion}</p>
           {audit.notices.length > 0 && <ul>{audit.notices.map(notice => <li key={notice}>{notice}</li>)}</ul>}
           {audit.charts.map(({ varga, rows }) => <section key={varga} aria-label={varga}>
-            <h2>{varga}</h2><ChartFactsTable facts={rows} locale={locale} natal={varga === "D1"} />
+            <h2>{varga}</h2><ChartFactsTable facts={rows} locale={locale} natal={varga === "D1"} anchorPrefix={`fact-${varga}-`} />
           </section>)}
           {audit.dashas.map(dasha => {
             const title = dasha.system === "vimshottari" ? t("Vimshottari", "Вимшоттари") : t("Yogini", "Йогини");
             return <section key={dasha.system} aria-label={title}>
               <h2>{title}</h2>
               <p><code>{dasha.method}</code> · {utc(dasha.at)} UTC</p>
-              {dasha.periods.length > 0 ? <PeriodTable
+              {dasha.periods.length > 0 ? <PeriodTable system={dasha.system}
                 periods={dasha.periods.map(p => ({ ...p, id: DASHA_LEVELS[p.level] }))}
                 title={t("Active periods supplied to chat", "Действующие периоды, переданные чату")} locale={locale} />
                 : <p>{t("No active period is available for this instant.", "На этот момент действующий период отсутствует в расчёте.")}</p>}

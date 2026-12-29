@@ -4,6 +4,7 @@ import { readBoundedUtf8Stream } from "./bounded-request-body";
 import type { archivedReading } from "./chat-reading-source";
 import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
 import { readingDeploymentAllowed } from "./reading-access";
+import { bindClaims, claimSchema, claimStyle, parseClaims, type ClaimBinding } from "./reading-claims";
 import { astraRate, measureResponse, standardRate } from "./reading-usage";
 
 export const comparisonModels = [standardRate.model, astraRate.model] as const;
@@ -19,18 +20,18 @@ const instructions = [
 const shortStyle = "Use English by default and honor language requests in the current question or the previous conversation. Respond in at most three short paragraphs in plain text. Return up to four exact IDs of facts used, or an empty list if none apply.";
 const deepStyle = "Write a detailed, self-contained English reading in plain text, about 600–900 words. Compare both dates, career and relationship tradeoffs, uncertainties and practical questions. Support each scenario with dated facts. Separate the two snapshots and the two dasha systems. Do not infer continuous transit coverage. Return up to twelve exact IDs of facts used, including evidence from both dates.";
 
-export function interpretationEvidence(archive: NonNullable<ReturnType<typeof archivedReading>>) {
+export function interpretationEvidence(archive: NonNullable<ReturnType<typeof archivedReading>>, encode = (id: string) => id) {
   const labels = new Map<string, string>();
   const charts = archive.charts.map(({ varga, rows }) => ({
     varga, placements: rows.map(({ name, sign, house, degree, nakshatra, pada }) => {
-      const id = `${varga}-${name}`;
+      const id = encode(`${varga}-${name}`);
       labels.set(id, `${varga} · ${name} in ${SIGNS[sign]}, house ${house}`);
       return { id, planet: name, sign: SIGNS[sign], house, degree, ...(varga === "D1" ? { nakshatra, pada } : {}) };
     }),
   }));
   const dashas = archive.dashas.map(({ system, method, at, periods }) => ({
     system, method, atUtc: at, periods: periods.map(({ level, lord, start, end }) => {
-      const name = DASHA_LEVELS[level], id = `${system}-${name}`;
+      const name = DASHA_LEVELS[level], id = encode(`${system}-${name}`);
       labels.set(id, `${system} · ${lord} ${name} · ends ${end}`);
       return { id, level: name, lord, startUtc: start, endUtc: end };
     }),
@@ -39,7 +40,7 @@ export function interpretationEvidence(archive: NonNullable<ReturnType<typeof ar
   let transits;
   if (transit?.kind === "moment") {
     transits = { kind: transit.kind, method: transit.method, atUtc: transit.at, nodes: transit.nodes, positions: transit.positions.map(p => {
-      const id = `transit-${p.planet}`;
+      const id = encode(`transit-${p.planet}`);
       labels.set(id, `Transit · ${p.planet} in ${SIGNS[p.sign]} · ${transit.at}`);
       return { ...p, id, sign: SIGNS[p.sign] };
     }) };
@@ -47,19 +48,24 @@ export function interpretationEvidence(archive: NonNullable<ReturnType<typeof ar
     const { kind, method, year, month, start, end, nodes, planets, eventKind, matched, events } = transit;
     transits = { kind, method, year, month, startUtc: start, endUtc: end, nodes, planets, eventKind, matched,
       events: events.map(({ fromSign, toSign, at, ...event }, index) => {
-        const id = `transit-event-${index + 1}`;
+        const id = encode(`transit-event-${index + 1}`);
         labels.set(id, `${event.planet} ${event.kind} · ${SIGNS[toSign]} · ${at}`);
         return { ...event, id, fromSign: SIGNS[fromSign], toSign: SIGNS[toSign], atUtc: at };
       }) };
   } else if (transit?.kind === "sade-sati") {
     transits = { kind: transit.kind, method: transit.method, startUtc: transit.start, endUtc: transit.end,
       intervals: transit.intervals.map(({ sign, start, end, ...interval }, index) => {
-        const id = `sade-sati-${index + 1}`;
+        const id = encode(`sade-sati-${index + 1}`);
         labels.set(id, `Sade Sati · Saturn in ${SIGNS[sign]} · ${start.slice(0, 10)} to ${end.slice(0, 10)} UTC`);
         return { ...interval, id, saturnSign: SIGNS[sign], startUtc: start, endUtc: end };
       }) };
   }
   return { evidence: { charts, dashas, transits, notices: archive.notices }, labels };
+}
+
+export function ownerReadingEvidence(...args: Parameters<typeof bindClaims>) {
+  const binding = bindClaims(...args);
+  return { ...interpretationEvidence(args[0], binding.encode), binding };
 }
 
 export function readingProviderKey() {
@@ -83,26 +89,27 @@ async function providerError(response: Response) {
 }
 
 export type Evidence = ReturnType<typeof interpretationEvidence>;
-export type ModelEvidence = Pick<Evidence, "labels"> & { evidence: Evidence["evidence"] | {
+export type ModelEvidence = Pick<Evidence, "labels"> & { binding?: ClaimBinding; evidence: Evidence["evidence"] | {
   charts: Evidence["evidence"]["charts"]; snapshots: Array<Omit<Evidence["evidence"], "charts">>;
 } };
 export const comparisonOutput = { short: 2048, deep: 6144 };
 
 export function readingPayload(
-  question: string, { evidence, labels }: ModelEvidence,
+  question: string, { evidence, labels, binding }: ModelEvidence,
   previousTurns: ReadonlyArray<Pick<ReadingTurn, "question" | "answer">>,
   comparisonModel?: typeof comparisonModels[number],
   deep = false,
 ) {
   if (deep && comparisonModel !== astraRate.model) throw new Error("Unsupported lab model");
+  if (binding && (question !== binding.question || comparisonModel)) throw new Error("Wrong reading context");
   return JSON.stringify({
-      model: comparisonModel ?? standardRate.model, instructions: instructions + " " + (deep ? deepStyle : shortStyle), store: false,
+      model: comparisonModel ?? standardRate.model, instructions: instructions + " " + (binding ? claimStyle : deep ? deepStyle : shortStyle), store: false,
       max_output_tokens: comparisonModel ? comparisonOutput[deep ? "deep" : "short"] : 650, reasoning: { effort: comparisonModel ? "low" : "none" },
       ...(comparisonModel ? { service_tier: "default" } : {}),
       input: JSON.stringify({ question, previousTurns, chartFacts: evidence }),
       text: { format: {
         type: "json_schema", name: "jyotish_reading", strict: true,
-        schema: {
+        schema: binding ? claimSchema(labels) : {
           type: "object", additionalProperties: false, required: ["answer", "references"],
           properties: {
             answer: { type: "string" },
@@ -139,6 +146,7 @@ export async function askForInterpretation(
   const part = Array.isArray(output?.content) && output.content.find((item: unknown) => isRecord(item) && item.type === "output_text");
   if (!part || typeof part.text !== "string") throw new Error("No reading text");
   const reading: unknown = JSON.parse(part.text);
+  if (facts.binding) return parseClaims(reading, facts.binding, labels);
   if (!isRecord(reading) || typeof reading.answer !== "string" || !reading.answer.trim() ||
       reading.answer.length > (deep ? 14000 : READING_ANSWER_LIMIT) || !Array.isArray(reading.references) || reading.references.length > (deep ? 12 : 4)) {
     throw new Error("Invalid reading");

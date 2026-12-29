@@ -60,9 +60,10 @@ function nextStep(steps: Entry[], quality: boolean) {
     const plan = steps[index - 1];
     const choice = checkedChoice(plan.choice, item.question);
     if (quality) {
-      const catalog = qualityCatalog(qualityCases[Math.floor(index / 2)], choice);
+      const sample = qualityCases[Math.floor(index / 2)];
+      const catalog = qualityCatalog(sample, choice);
       if (JSON.stringify(catalog) !== JSON.stringify(plan.catalog)) throw new Error("Changed quality evidence");
-      body = qualityPayload(item.question, catalog);
+      body = qualityPayload(sample, catalog);
     } else body = readingPayload(item.question, scenarioEvidence(item.question, choice).input, [], astraRate.model);
   }
   const upper = Buffer.byteLength(body) + 8192;
@@ -133,7 +134,7 @@ async function runSeries(action: number | "review", provider: string, io: typeof
       entry.usage!.saved = true;
     } else if (quality) {
       const catalog = steps[action - 1].catalog!;
-      const raw = await structured(provider, entry, io.send, qualityPayload(entry.question, catalog));
+      const raw = await structured(provider, entry, io.send, qualityPayload(sample, catalog));
       entry.audit = auditQuality(sample, catalog, raw);
       entry.usage!.saved = true;
     } else {

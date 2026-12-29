@@ -2,8 +2,9 @@ import { after, NextResponse } from "next/server";
 import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/bounded-request-body";
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { acquireChatThread, readChatHistory, readChatTurn, saveReadingTurn } from "../../../../lib/chat-history-storage";
-import { askForInterpretation, interpretationEvidence, ReadingProviderError, readingProviderKey } from "../../../../lib/chat-interpretation";
+import { askForInterpretation, interpretationEvidence, ownerReadingEvidence, ReadingProviderError, readingProviderKey } from "../../../../lib/chat-interpretation";
 import { planReading } from "../../../../lib/chat-reading-plan";
+import { readingAudit } from "../../../../lib/chat-reading-audit";
 import { archivedReading, validReadingSource } from "../../../../lib/chat-reading-source";
 import { chatReadingFingerprint, hasChatReading, readChatReading, reserveReadingAttempt, saveChatReading } from "../../../../lib/chat-reading-storage";
 import { parseReadingRequest, readingContext, readingRequestState, visibleReadingTurns, type StoredReadingTurn } from "../../../../lib/chat-thread";
@@ -93,7 +94,9 @@ export async function POST(request: Request) {
     const source = calculateReadingSource(chart, plan, birth, asOf);
     const archive = validReadingSource(source) && archivedReading(chart.facts, source);
     if (!archive) throw new Error("Selected facts could not be verified");
-    const evidence = interpretationEvidence(archive);
+    const evidence = user.owner
+      ? ownerReadingEvidence(archive, { chartKey, id: input.id, question: input.question }, chart.digest)
+      : interpretationEvidence(archive);
     phase = "reserve";
     if (!await reserveReadingAttempt(access)) {
       return reply(access.kind === "pilot" ? "preview_limit_reached" : "monthly_limit_reached", 429);
@@ -115,6 +118,7 @@ export async function POST(request: Request) {
         id, at: new Date().toISOString(), question, chartKey, source, ...answer,
       };
       phase = "save";
+      if (user.owner && (!turn.trace || !readingAudit(turn, chart))) throw new Error("Unverified reading");
       saving?.();
       await saveReadingTurn(key, turn);
       usage.saved = true;

@@ -1,4 +1,5 @@
 import type { ReadingArchiveSource } from "./chat-reading-source";
+import type { ClaimTrace } from "./reading-claims";
 
 export const READING_QUESTION_LIMIT = 500;
 export const READING_ANSWER_LIMIT = 4000;
@@ -16,7 +17,9 @@ export type ReadingSource = {
   digest: string;
   periods: readonly { id: "Mahadasha" | "Antardasha"; lord: string; start: string; end: string }[];
 };
-export type StoredReadingTurn = ReadingTurn & { chartKey: string; source?: ReadingSource | ReadingArchiveSource };
+export type StoredReadingTurn = ReadingTurn & {
+  chartKey: string; source?: ReadingSource | ReadingArchiveSource; trace?: ClaimTrace;
+};
 
 const turnId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const utcTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
