@@ -516,7 +516,7 @@
 .workspace{--workbench-font:"Helvetica Neue",Helvetica,Arial,sans-serif}
 .workspace h1{font-size:28px;font-weight:600;line-height:1.25}.workspace h2{font-size:23px;font-weight:600;line-height:1.3}.workspace h3{font-size:19px;font-weight:500;line-height:1.3}.workspace .compactTable table{font-size:15px}.workspace .compactTable td,.workspace .compactTable th{padding:9px 7px}
 .workspace h1,.workspace h2,.workspace h3{font-family:var(--workbench-font);letter-spacing:-.02em}
-.workspaceIcon{display:inline-block;flex-shrink:0;width:23px;height:23px;background:currentColor;mask-size:contain;mask-repeat:no-repeat;mask-position:center}
+.workspaceIcon{display:inline-block;flex-shrink:0;width:23px;height:23px}
 .workspaceFooter{margin:65px 0 0;padding:30px max(22px,calc((100% - 1250px)/2));background:var(--surface);color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;font-size:13px}.workspace .workspaceFooter a{color:var(--ink)}.referenceActions button:has(.workspaceIcon){display:grid;place-items:center}
 .workspace .headerIconButton{margin-left:auto;padding:10px;display:grid;place-items:center;min-width:42px}
 .chart{overflow:hidden;border-radius:14px;border:1px solid var(--line)}

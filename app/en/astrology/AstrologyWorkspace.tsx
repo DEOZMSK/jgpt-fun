@@ -165,7 +165,7 @@ function Workspace({ controller, storage, initialLocale }: { controller: Workspa
         {selected && <button type="button" className={styles.recalculateChart} disabled={chartActionDisabled} onClick={prepareChart}>{astro ? t("Recalculate chart", "Пересчитать карту") : t("Calculate chart", "Рассчитать карту")}</button>}
         <button type="button" disabled={!selected} onClick={() => { setMoveFolder(selected?.data.folderId ?? null); setDrawer("move"); }}>{t("Move", "Переместить")}</button>
         <button type="button" className={styles.removeButton} disabled={!selected || view.busy || view.saving} onClick={() => { void controller.dispatch({ type: "request-profile-deletion" }).then(token => { if (token) setDrawer("remove"); }); }}>{t("Delete", "Удалить")}</button>
-        <button type="button" aria-label={t("Chart settings", "Настройки карты")} onClick={() => setDrawer("settings")}><WorkspaceIcon name="settings" /></button>
+        <button type="button" aria-label={t("Chart settings", "Настройки карты")} title={t("Chart settings", "Настройки карты")} onClick={() => setDrawer("settings")}><WorkspaceIcon name="settings" /></button>
         <button type="button" className={styles.notesButton} disabled={!selected || view.busy} onClick={() => { if (selected && !selected.notes?.length && ui.noteDraft.profileId !== selected.id) void controller.dispatch({ type: "begin-note" }); setDrawer("notes"); }}>{t("Notes", "Заметки")} ({selected?.notes?.length ?? 0})</button>
       </div>
     </div>
