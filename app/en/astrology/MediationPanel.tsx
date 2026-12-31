@@ -3,7 +3,7 @@ import type { Lord } from "../../../lib/astrology/d1-links";
 import type { MunthaRow } from "../../../lib/astrology/muntha";
 import { MEDIATION_METHOD, type TajikaPair } from "../../../lib/astrology/tajika";
 import type { ContactEvent } from "../../../lib/astrology/tajika-contact";
-import { annualMediation, mediationWindows } from "../../../lib/astrology/tajika-mediation";
+import { annualMediationSummary, mediationWindows } from "../../../lib/astrology/tajika-mediation";
 import type { TimingComparison, TimingQuestion } from "../../../lib/astrology/timing-comparison";
 import { solarOverlap } from "../../../lib/astrology/varshaphala";
 import type { AstrologyLocale } from "../../../lib/astrology/workspace-copy";
@@ -19,7 +19,7 @@ type Props = {
 export function MediationPanel({row,pairs,locale,zone,outcome,lord,timing,question,pat,mudda}:Props) {
   const {name,t,sign,stamp,windows}=labels(locale);
   const selected=question?.houses.map(h=>h.number) ?? [];
-  const matches=annualMediation(row,pairs,selected);
+  const {matches,linked,background,incomplete,pairs:distinct,confirmed,shared}=annualMediationSummary(row,pairs,selected);
   const label={nakta:t("Nakta","Накта"),yamaya:t("Yamaya","Ямая")};
   const sequence={
     past:t("Both contacts passed","Оба контакта уже прошли"),
@@ -30,22 +30,29 @@ export function MediationPanel({row,pairs,locale,zone,outcome,lord,timing,questi
     incomplete:t("Two contacts not confirmed","Оба контакта подтвердить не удалось"),
   };
   const nakta=matches.filter(m=>m.kind==="nakta").length;
-  const unique=new Set(matches.flatMap(m=>m.legs.map(l=>l.event.key)));
   const days=(ms:number)=>(ms/86400000).toFixed(4);
   return <details data-method={MEDIATION_METHOD} open={question?.asksMediation}>
     <summary>{label.nakta} · {nakta} / {label.yamaya} · {matches.length-nakta}</summary>
     <small>{t("Charak · a faster (Nakta) or slower (Yamaya) third planet aspects both rulers within its own orb. The outer signs are 2/12 or 6/8 apart.",
       "Чарак · третья планета быстрее (Накта) или медленнее (Ямая) обеих и аспектирует их в своём орбисе. Крайние знаки в отношении 2/12 или 6/8.")}</small>
-    <small>{t("Counts refer to geometry. Times are relative to the return. Repeated contacts count once.",
-      "В счётчике показана геометрия. Время контактов отсчитывается от возвращения. Повтор одного контакта не даёт ещё одного свидетельства.")}</small>
+    <small>{t("Times are relative to the solar return. Each contact counts once. These counts cannot confirm a life event.",
+      "Время отсчитывается от солнечного возвращения. Каждый контакт учтён один раз. Число комбинаций не подтверждает жизненное событие.")}</small>
     {!matches.length && <p>{t("No qualifying configurations in this solar year.","В этом солнечном году подходящих комбинаций нет.")}</p>}
-    {!!matches.length && <small>{t("Distinct pairs with a mediator","Уникальных пар с посредником")} · {unique.size}</small>}
+    {!!matches.length && <>
+      <small>{t("Distinct pairs with a mediator","Уникальных пар с посредником")} · {distinct}
+        {" · "}{t("Exact contacts","Точных контактов")} · {confirmed}
+        {" · "}{t("Shared contacts","Общих контактов")} · {shared.length}</small>
+      {shared.map(({pair,uses})=><small key={pair.key}>{name(pair.a.name)} ↔ {name(pair.b.name)}
+        {" · "}{t("Patterns sharing this contact","Комбинаций с этим контактом")} · {uses}</small>)}
+      <small>{selected.length ? t("Background patterns with both contacts","Фоновые комбинации с обоими контактами")
+        : t("Patterns with both contacts","Комбинации с обоими контактами")} · {background}
+        {" · "}{t("Incomplete patterns","Неполные комбинации")} · {incomplete}</small>
+    </>}
     {!!selected.length && <p>{t("Annual ascendant ruler","Управитель годовой лагны")} · {name(row.houses[0].lord)}
-      {" · "}{t("Direct links through a mediator to houses","Связи через посредника с домами")} {selected.join(", ")}
-      {" — "}{matches.filter(m=>m.linked.length && m.sequence!=="incomplete").length}
-      {" "}{t("with both contacts","с обоими контактами")}</p>}
+      {" · "}{t("Links with both contacts to houses","Связи с обоими контактами для домов")} {selected.join(", ")}
+      {" — "}{linked}</p>}
     {matches.map(m=><details key={m.outer.key+m.via.name} className={css.section}>
-      <summary>{label[m.kind]} · {name(m.outer.a.name)} — <b>{name(m.via.name)}</b> — {name(m.outer.b.name)}
+      <summary>{label[m.kind]} · {name(m.outer.a.name)} — <b className={css.inlineName}>{name(m.via.name)}</b> — {name(m.outer.b.name)}
         <small>{sequence[m.sequence]} · {m.linked.length
           ? t("Question houses","Дома вопроса")+" "+m.linked.join(", ")
           : m.other ? t("Annual ascendant link","Связь с годовой лагной") : t("Background pair","Фоновая пара")}</small>

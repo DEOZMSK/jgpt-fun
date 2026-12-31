@@ -20,6 +20,32 @@ const otherLagna = /\b(?:hora|ghati|bhava|sri|paka|pranapada|varnada|karakamsa)[
 const children = /\b(?:children|kids?|toddler|child|parenthood|childbirth)\b|родительств|детей|дети|ребенк/u;
 const allDivisions = /\ball (?:the )?(?:vargas|divisional charts)\b|все (?:варги|дробные карты)/u;
 
+function checkRequest(q: string, plan: Plan): { issue: SelectionIssue } |
+  { time: ReturnType<typeof ownerReadingTime>; date: NonNullable<Plan["date"]> } {
+  const { requested, date } = plan;
+  const methods = q.replace(/[\p{Pd}−]/gu, "-").replace(/\s+/gu, " ").replace(/\bdashas\b/gu, "dasha");
+  if (requested.unknown.length || requested.unsupportedDasha || namesWorkshopMethod(methods) || research.test(methods) ||
+      otherDasha.test(methods) || otherLagna.test(methods) ||
+      /(?:^|\P{L})[dд]\s*-?\s*\d{4,}(?!\p{L})/u.test(methods)) return { issue: "reading_method" };
+  const time = ownerReadingTime(q, date);
+  if (!date || time === "invalid") return { issue: "reading_time" };
+  if (allDivisions.test(methods) || requested.explicit.some(v => !plan.charts.includes(v)))
+    return { issue: "reading_scope" };
+  // A period snapshot cannot cover a whole calendar window.
+  const window = (date.wholeYear || date.month) && (plan.mode === "year" || plan.mode === "sade-sati");
+  if (time === "range" && (!window || requested.periods)) return { issue: "reading_window" };
+  if (window && !requested.periods) plan.systems = [];
+  return { time, date };
+}
+
+// Share the refusal rules, not the owner's expanded choice of tools or metadata.
+export function planCustomerReading(question: string, now: Date, zone: string, previous?: ReadingArchiveSource) {
+  const q = withoutPrices(question.normalize("NFKC").toLowerCase());
+  const plan = planReading(q, now, zone, previous?.selection ? undefined : previous);
+  const check = checkRequest(q.replaceAll("ё", "е"), plan);
+  return "issue" in check ? check.issue : plan;
+}
+
 export function planOwnerReading(question: string, now: Date, zone: string, previous?: ReadingArchiveSource): Result {
   const normalized = question.normalize("NFKC").toLowerCase().replaceAll("ё", "е");
   const q = withoutPrices(normalized);
@@ -27,26 +53,18 @@ export function planOwnerReading(question: string, now: Date, zone: string, prev
   if (children.test(q)) topics.push("children");
   // A newly named subject starts a new selection, even when introduced with "and".
   const plan = planReading(q, now, zone, topics.length ? undefined : previous);
-  const { requested, date } = plan;
+  const check = checkRequest(q, plan);
+  if ("issue" in check) return check;
+  const { time, date } = check;
+  const { requested } = plan;
   const named = requested.explicit.length > 0;
-  if (requested.unknown.length || requested.unsupportedDasha || namesWorkshopMethod(q) || research.test(q) ||
-      otherDasha.test(q) || otherLagna.test(q) ||
-      /(?:^|\P{L})[dд][ -]?\d{4,}(?!\p{L})/u.test(q)) return { issue: "reading_method" };
-  const time = ownerReadingTime(q, date);
-  if (!date || time === "invalid") return { issue: "reading_time" };
 
   const carry = !named && !topics.length && requested.followUp ? previous : undefined;
   const origin = named ? "named" : topics.length ? "question" : carry ? "follow-up" : "natal";
   const active = carry?.selection?.topics ?? topics;
   const linked = new Set<Varga>(topics.map(t => topicCharts[t]));
   if (!named && !carry) plan.charts = VARGAS.filter(v => v === "D1" || linked.has(v));
-  if (allDivisions.test(q) || plan.charts.length > MAX_READING_CHARTS ||
-      requested.explicit.some(v => !plan.charts.includes(v))) return { issue: "reading_scope" };
-
-  // Event tables cover a specified calendar window. A dasha snapshot cannot.
-  const window = (date.wholeYear || date.month) && (plan.mode === "year" || plan.mode === "sade-sati");
-  if (time === "range" && (!window || requested.periods)) return { issue: "reading_window" };
-  if (window && !requested.periods) plan.systems = [];
+  if (plan.charts.length > MAX_READING_CHARTS) return { issue: "reading_scope" };
   const automatic = time === "moment" && active.length > 0 && !named &&
     !requested.periods && !requested.transits && (!carry || carry.selection?.timing !== "requested");
   if (automatic) {

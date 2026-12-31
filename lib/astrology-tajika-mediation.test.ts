@@ -12,7 +12,7 @@ import { lahiriMotion } from "./astrology/positions-core";
 import { questionTools } from "./astrology/question-tools";
 import { additionalLegs, mediationCandidates, tajikaAspects } from "./astrology/tajika";
 import { validContacts, type Contact } from "./astrology/tajika-contact";
-import { annualMediation, mediationSequence, mediationWindows } from "./astrology/tajika-mediation";
+import { annualMediation, annualMediationSummary, mediationSequence, mediationWindows } from "./astrology/tajika-mediation";
 import { timingPlan } from "./astrology/timing-comparison";
 import { annualHouses, solarOverlap, validVarshaphala, varshaInput } from "./astrology/varshaphala";
 import { calculateVarshaphala } from "./astrology/varshaphala-core";
@@ -70,7 +70,8 @@ function control(date:string) {
   assert.equal(year.start,date+"T06:00:00.000Z");
   const r={...rows[0],year,houses:annualHouses(year)};
   const pairs=tajikaAspects(year)!.pairs;
-  return {input,result,year,pairs,hits:annualMediation(r,pairs,selected)};
+  const summary=annualMediationSummary(r,pairs,selected);
+  return {input,result,year,pairs,hits:summary.matches,summary};
 }
 
 test("a real Yamaya needs one extra leg without changing the mutual-orb list or accepting forged coverage",()=>{
@@ -96,13 +97,17 @@ test("a real Yamaya needs one extra leg without changing the mutual-orb list or 
 });
 
 test("a station is not an exact contact and measured speeds need not follow traditional rank",()=>{
-  const {hits}=control("2026-07-19");
+  const {hits,summary}=control("2026-07-19");
   const c=hits.find(h=>h.via.name==="Mercury")!;
   assert.equal(c.kind,"nakta");
   assert.equal(c.sequence,"incomplete");
   assert.equal(c.measured,null);
   assert.deepEqual(c.legs.map(leg=>leg.event.event),["station","station"]);
-  const linked=control("2026-02-21").hits.find(h=>h.linked.length)!;
+  assert.ok(summary.incomplete>0 && summary.confirmed<=summary.pairs-2);
+  assert.ok(!summary.shared.some(s=>c.legs.some(l=>l.event.key===s.pair.key)));
+  const complete=control("2026-02-21").summary;
+  const linked=complete.matches.find(h=>h.linked.length)!;
+  assert.equal(complete.linked,1);
   // Gemini rises. Mercury rules the first house, the Moon rules the second.
   assert.deepEqual([linked.kind,linked.other,linked.linked,linked.sequence],["yamaya","Moon",[2],"past"]);
 });
@@ -120,15 +125,32 @@ test("simultaneity, exact at return, interruptions and unavailable data stay dis
 });
 
 test("Sydney and Delhi distinguish a background configuration from a link to the question",()=>{
-  const groups=rows.map(r=>annualMediation(r,tajikaAspects(r.year)!.pairs,selected));
+  const summaries=rows.map(r=>annualMediationSummary(r,tajikaAspects(r.year)!.pairs,selected));
+  const groups=summaries.map(s=>s.matches);
+  assert.deepEqual(summaries.map(s=>[s.background,s.incomplete,s.linked,s.pairs,s.confirmed]),[
+    [0,0,0,0,0], [3,0,0,4,4], [1,0,0,2,2],
+  ]);
+  assert.deepEqual(summaries.map(s=>s.shared.map(c=>[c.pair.key,c.uses])),[[],[["Sun-Moon",3]],[]]);
   assert.deepEqual(groups.map(g=>g.length),[0,3,1]);
   assert.ok(groups.flat().every(c=>c.kind==="nakta" && c.via.name==="Moon" && !c.linked.length));
   assert.deepEqual(groups.flat().map(c=>c.sequence),["mixed","mixed","past","mixed"]);
-  // The three groups in the second year reuse the same Sun-Moon contact.
-  assert.equal(new Set(groups[1].flatMap(c=>c.legs.map(g=>g.event.key))).size,4);
   assert.deepEqual(groups[1].map(c=>c.other),[null,null,"Sun"]);
-  assert.deepEqual(annualMediation(rows[1],tajikaAspects(rows[1].year)!.pairs,[8])[2].linked,[8]);
+  const eighth=annualMediationSummary(rows[1],tajikaAspects(rows[1].year)!.pairs,[8]);
+  assert.deepEqual(eighth.matches[2].linked,[8]);
+  assert.deepEqual([eighth.linked,eighth.background,eighth.confirmed],[1,2,4]);
   for (const c of groups.flat()) assert.ok(c.legs[0].event.at!<c.legs[1].event.at!);
+});
+
+test("one unavailable shared leg makes every dependent pattern incomplete, including a house link",()=>{
+  const row=rows[1], block=row.year.contacts;
+  const missing=(e:Contact):Contact=>e.key==="Sun-Moon" ? {...e,event:"unavailable",at:null,planet:null} : e;
+  const contacts={...block,events:block.events.map(missing),
+    mediation:{...block.mediation,extra:block.mediation.extra.map(missing)}};
+  assert.ok(validContacts(contacts,row.year));
+  const result=annualMediationSummary({...row,year:{...row.year,contacts}},tajikaAspects(row.year)!.pairs,[8]);
+  assert.deepEqual(result.matches[2].linked,[8]);
+  assert.deepEqual([result.incomplete,result.linked,result.background],[3,0,0]);
+  assert.deepEqual([result.pairs,result.confirmed,result.shared.length],[4,3,0]);
 });
 
 test("annual periods count the endpoints on opposite clocks and the mediator as an included subset",()=>{

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ScenarioView } from "../../../lib/owner-scenario-storage";
+import { compareQualityPair } from "../../../lib/quality-pair";
 import { usageCost } from "../../../lib/reading-usage";
 import styles from "./compare.module.css";
 
@@ -9,7 +10,7 @@ const dollars = (nano: number) => "$" + (nano / 1e9).toFixed(9).replace(/0+$/, "
 const groupName = (group: string) => {
   if (group.includes("-change-")) return group.startsWith("yogini") ? "Смена Йогини" : "Смена Вимшоттари";
   const names: Record<string, string> = { vimshottari: "Вимшоттари", yogini: "Йогини", aspect: "Аспект",
-    transit: "Транзиты на дату", events: "События за период" };
+    transit: "Транзиты на дату", events: "События за период", takeaway: "Итог", nextStep: "Практический шаг" };
   return names[group] ?? group;
 };
 
@@ -24,8 +25,36 @@ function Changes({ facts }: { facts: { group: string; text: string }[] }) {
   });
 }
 
+function QualityPair({ steps }: Pick<ScenarioView, "steps">) {
+  const pair = compareQualityPair(steps);
+  if (pair.state === "missing") return <p>Сидней и Дели · для сравнения нужны оба сохранённых ответа №1 и №2 с расчётами.</p>;
+  if (pair.state === "unverified") return <p>Сидней и Дели · проверка пары не пройдена. Сверьте вопрос, версии и основания в №1 и №2.</p>;
+  const shared = pair.rows.filter(row => row.comparison !== "single");
+  const different = shared.filter(row => row.comparison === "different");
+  return <article className={styles.card}>
+    <h3>Один вопрос о переезде · Сидней и Дели</h3>
+    <p>Основания различаются в {different.length} из {shared.length} общих групп. Групп только в одном ответе · {pair.rows.length - shared.length}.</p>
+    <p>Фрагменты Дели, совпавшие с текстом Сиднея · {pair.repeats.length}</p>
+    <p className={styles.meta}>Ищем совпадения от восьми слов подряд и одинаковые короткие фрагменты целиком. Повтор может быть уместен. Разница в тексте сама по себе не подтверждает точность.</p>
+    {pair.repeats.length > 0 && <details><summary>Где повторяются формулировки</summary>
+      {pair.repeats.map(match => <p key={match.delhi}>Сидней · {groupName(match.sydney)} / Дели · {groupName(match.delhi)}
+        {" "}«<span lang="en">{match.text}</span>»</p>)}
+    </details>}
+    <details><summary>Сравнить выводы и основания по темам</summary>
+      {pair.rows.map(row => <div className={styles.insight} key={row.group}>
+        <strong>{groupName(row.group)} · {row.comparison === "same" ? "одинаковые основания" :
+          row.comparison === "different" ? "разные основания" : "только в одном ответе"}</strong>
+        {([["Сидней", row.sydney], ["Дели", row.delhi]] as const).map(([city, line]) =>
+          <p key={city}>{city} · {line ? <span lang="en">{line.meaning}
+            <br /><small>{line.facts.join(" • ")}</small></span> : "нет ссылки"}</p>)}
+      </div>)}
+    </details>
+  </article>;
+}
+
 export function Scenarios({ quality = false }: { quality?: boolean }) {
   const [data, setData] = useState<ScenarioView>();
+  const [reviewed, setReviewed] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -39,6 +68,7 @@ export function Scenarios({ quality = false }: { quality?: boolean }) {
       const json = await response.json();
       if (!response.ok || !json.series) throw new Error();
       setData(json.series);
+      setReviewed(scenario === "review");
       setError(false);
     } catch { setError(true); }
     finally { pending.current = false; setBusy(false); }
@@ -65,6 +95,8 @@ export function Scenarios({ quality = false }: { quality?: boolean }) {
         №{next.id} · {next.selection ? "Выбрать расчёты" : "Получить ответ"} · до {dollars(next.reserved)}
       </button>
     </>}
+    {data && quality && !busy && !error && !data.storageIssue && (reviewed ? <QualityPair steps={data.steps} /> :
+      <p className={styles.meta}>Чтобы сверить Сидней и Дели, нажмите «Открыть проверки бесплатно».</p>)}
     {data && quality && <div className={styles.cases}>
       {data.steps.map((step, index) => {
         if (index % 2) return null;

@@ -4,6 +4,13 @@ The profile `two-30-day-windows-six-months-v4` is read-only. Select a saved char
 
 ## Coverage
 
+For Nakta and Yamaya, the owner summary counts each exact contact by pair
+within one solar return and lists shared contacts. It separates incomplete
+patterns from those with both contacts. A complete pattern is linked to the
+question only when the annual ascendant ruler is one endpoint and the other
+rules a selected house. Other complete patterns remain background. Reusing
+a contact in another pattern adds no new contact.
+
 - The first interval covers 30 local dates. The second starts six calendar months after the first start, clamped to the last day of the target month when needed. The gap is independently inspectable. Local ranges use midnight-inclusive, next-midnight-exclusive bounds. The interface shows the last included date. Reject missing, ambiguous and skipped boundary midnights. The time zone affects displayed dates and boundaries, not geocentric positions. This is not a local electional chart.
 - The existing owner endpoint supplies complete UTC annual timelines for one or two consecutive years. Only the year, node mode and constant UTC zone are needed for each annual request. Validate the matching settings, event sequence, year bounds and continuity across the seam. A failed year invalidates the comparison. No defaulting to the first year and no top-N truncation.
 - Each range shows the nine initial signs and motion directions. Each ingress or station has the annual source reference, UTC instant, sign, house from natal D1 Lagna and house from the natal Moon. Preserve retrograde re-entry. The engine's event types are sign changes and stations, not all exact-degree aspects. Node modes belong to each saved chart. Paired node events must not be counted as independent evidence.

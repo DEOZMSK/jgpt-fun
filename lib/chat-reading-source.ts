@@ -106,6 +106,10 @@ export function archivedReading(facts: unknown, source: ReadingArchiveSource) {
   for (const varga of source.charts) {
     const rows = varga === "D1" ? facts.natal : facts.vargas[varga];
     if (!validChart(rows, varga === "D1" ? "natal-sidereal" : "divisional-symbolic")) return null;
+    // Only owner selections declare the shared D1 basis. Never link a crossed projection.
+    if (source.selection?.factorMethod && rows.some(row => varga === "D1"
+      ? row.ref !== "natal/" + row.name || row.basisRef !== null
+      : row.ref !== `varga/${varga}/${row.name}` || row.basisRef !== "natal/" + row.name)) return null;
     charts.push({ varga, rows });
   }
   const dashas = [];

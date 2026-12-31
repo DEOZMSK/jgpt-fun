@@ -3,7 +3,6 @@ import { BoundedRequestBodyError, readBoundedUtf8Stream } from "../../../../lib/
 import { readChatBirth } from "../../../../lib/chat-birth-storage";
 import { acquireChatThread, readChatHistory, readChatTurn, saveReadingTurn } from "../../../../lib/chat-history-storage";
 import { askForInterpretation, interpretationEvidence, ownerReadingEvidence, ReadingProviderError, readingProviderKey } from "../../../../lib/chat-interpretation";
-import { planReading } from "../../../../lib/chat-reading-plan";
 import { readingAudit } from "../../../../lib/chat-reading-audit";
 import { archivedReading, validReadingSource } from "../../../../lib/chat-reading-source";
 import { chatReadingFingerprint, hasChatReading, readChatReading, reserveReadingAttempt, saveChatReading } from "../../../../lib/chat-reading-storage";
@@ -82,7 +81,7 @@ export async function POST(request: Request) {
 
     phase = "input_facts";
     const asOf = new Date();
-    const { calculateChatReadingFacts, calculateReadingSource, calculateOwnerSource } = await import("../../../../lib/chat-reading-calculation");
+    const { calculateChatReadingFacts, calculateCustomerSource, calculateOwnerSource } = await import("../../../../lib/chat-reading-calculation");
     let chart = await readChatReading(key, chartKey, 2);
     if (!chart && await hasChatReading(key, birth)) {
       await saveChatReading(key, birth, calculateChatReadingFacts(birth));
@@ -93,7 +92,7 @@ export async function POST(request: Request) {
     const previous = validReadingSource(last) ? last : undefined;
     const source = user.owner
       ? calculateOwnerSource(chart, input.question, birth, asOf, previous)
-      : calculateReadingSource(chart, planReading(input.question, asOf, birth.timezone, previous), birth, asOf);
+      : calculateCustomerSource(chart, input.question, birth, asOf, previous);
     if (typeof source === "string") return reply(source, 422);
     const archive = validReadingSource(source) && archivedReading(chart.facts, source);
     if (!archive) throw new Error("Selected facts could not be verified");

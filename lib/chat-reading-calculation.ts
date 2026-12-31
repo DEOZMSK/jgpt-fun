@@ -11,8 +11,8 @@ import { calculateYearTransits } from "./astrology/year-transit-core";
 import type { ChatBirth } from "./chat-birth";
 import { MAX_READING_EVENTS, type planReading } from "./chat-reading-plan";
 import { isRecord } from "./chat-thread";
-import { ownerSelection, planOwnerReading } from "./owner-reading-plan";
-import type { SelectionIssue } from "./owner-selection";
+import { ownerSelection, planCustomerReading, planOwnerReading } from "./owner-reading-plan";
+import { FACTOR_METHOD, type SelectionIssue } from "./owner-selection";
 import { instant as validInstant, validChart, validTimeline, type ReadingArchiveSource, type ReadingTransit } from "./chat-reading-source";
 
 export function calculateChatReadingFacts(birth: ChatBirth) {
@@ -77,7 +77,10 @@ export function calculateReadingSource(chart: { facts: unknown; digest: string }
   if (!isRecord(facts) || facts.version !== ASTROLOGY_VERSION ||
       !validChart(facts.natal, "natal-sidereal") || !isRecord(facts.dashas)) throw new Error("Invalid prepared chart");
   const { dashas, natal } = facts;
-  const at = plan.date?.at.toUTC().toISO();
+  const transit = transitForPlan(plan, birth, natal.find(f => f.name === "Lagna")!.sign, natal.find(f => f.name === "Moon")!.longitude);
+  // The transit engine accepts whole seconds. Use its actual instant for a
+  // combined snapshot, even at a period boundary. Keep the receipt time exact.
+  const at = transit?.kind === "moment" ? transit.at : plan.date?.at.toUTC().toISO();
   const sections = validInstant(at) ? plan.systems.map(system => {
     const timeline = dashas[system];
     if (!validTimeline(timeline, system)) throw new Error("Invalid prepared dasha");
@@ -91,7 +94,6 @@ export function calculateReadingSource(chart: { facts: unknown; digest: string }
     }
     return { system, method: timeline.method, at, periods };
   }) : [];
-  const transit = transitForPlan(plan, birth, natal.find(f => f.name === "Lagna")!.sign, natal.find(f => f.name === "Moon")!.longitude);
   const notices = [...plan.notices];
   if (transit?.kind === "year" && transit.events.length < transit.matched) {
     notices.push(`Only the first ${transit.events.length} of ${transit.matched} matching events were supplied. Ask for a month or a specific planet.`);
@@ -99,16 +101,28 @@ export function calculateReadingSource(chart: { facts: unknown; digest: string }
   return { format: 2, asOf: now.toISOString(), digest, charts: plan.charts, dashas: sections, transit, notices };
 }
 
+function coveredSource(chart: { facts: unknown; digest: string }, plan: Plan, birth: ChatBirth, now: Date) {
+  const source = calculateReadingSource(chart, plan, birth, now);
+  if (source.dashas.length !== plan.systems.length || source.dashas.some(d => d.periods.length !== plan.levels) ||
+      source.transit?.kind !== plan.mode || (source.transit?.kind === "year" && !source.transit.events.length) ||
+      (source.transit?.kind === "sade-sati" && !source.transit.intervals.length)) return "reading_coverage";
+  return source;
+}
+
+export function calculateCustomerSource(chart: { facts: unknown; digest: string }, question: string,
+  birth: ChatBirth, now: Date, previous?: ReadingArchiveSource): ReadingArchiveSource | SelectionIssue {
+  const plan = planCustomerReading(question, now, birth.timezone, previous);
+  return typeof plan === "string" ? plan : coveredSource(chart, plan, birth, now);
+}
+
 export function calculateOwnerSource(chart: { facts: unknown; digest: string }, question: string,
   birth: ChatBirth, now: Date, previous?: ReadingArchiveSource): ReadingArchiveSource | SelectionIssue {
   const selected = planOwnerReading(question, now, birth.timezone, previous);
   if ("issue" in selected) return selected.issue;
   const { plan, selection } = selected;
-  const source = calculateReadingSource(chart, plan, birth, now);
-  if (source.dashas.length !== plan.systems.length || source.dashas.some(d => d.periods.length !== plan.levels) ||
-      source.transit?.kind !== plan.mode || (source.transit?.kind === "year" && !source.transit.events.length) ||
-      (source.transit?.kind === "sade-sati" && !source.transit.intervals.length)) return "reading_coverage";
+  const source = coveredSource(chart, plan, birth, now);
+  if (typeof source === "string") return source;
   if (!isRecord(chart.facts) || !validChart(chart.facts.natal, "natal-sidereal")) throw new Error("Missing D1");
-  source.selection = ownerSelection(chart.facts.natal, question, selection, previous);
+  source.selection = { ...ownerSelection(chart.facts.natal, question, selection, previous), factorMethod: FACTOR_METHOD };
   return source;
 }

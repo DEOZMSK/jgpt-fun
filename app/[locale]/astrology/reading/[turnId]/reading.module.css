@@ -27,6 +27,11 @@
   border-bottom: 1px solid #dbe1e8;
 }
 .tools small { color: #49566b; }
+.factors { max-width: 68ch; overflow-wrap: anywhere; margin-block: 1rem; }
+.factors summary { cursor: pointer; font-weight: 600; }
+.factors ul { padding-inline-start: 1.25rem; }
+.factors li { margin-block: .65rem; }
+.factors a { color: #224c79; text-decoration: underline; text-underline-offset: .18em; }
 .audit details code { overflow-wrap: anywhere; }
 .audit tr { scroll-margin-top: 5rem; }
 .audit tr:target > * {

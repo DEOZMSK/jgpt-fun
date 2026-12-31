@@ -78,6 +78,8 @@ async function requestAstrology(input: object, signal: AbortSignal) {
   });
   // The owner-only route deliberately returns 404 for a missing owner session.
   if (response.status === 401 || response.status === 404) throw new WorkspaceError("workshop_sign_in_required");
+  if (response.status === 429) throw new WorkspaceError("rate_limited");
+  if (response.status >= 500) throw new WorkspaceError("engine_unavailable");
   const body = await response.json();
   if (!response.ok) throw new WorkspaceError(typeof body?.code === "string" && /^[a-z_]{1,50}$/.test(body.code) ? body.code : "engine_unavailable");
   return body;

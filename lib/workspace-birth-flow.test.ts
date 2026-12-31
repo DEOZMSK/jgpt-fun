@@ -37,6 +37,16 @@ test("every workshop calculation keeps the same-origin session and handles a sig
   }
 });
 
+test("transit failures distinguish session, traffic and upstream errors even without a JSON body", async t => {
+  let status = 0;
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status }));
+  for (const [http, code] of [[401, "workshop_sign_in_required"], [404, "workshop_sign_in_required"],
+    [429, "rate_limited"], [502, "engine_unavailable"], [503, "engine_unavailable"]] as const) {
+    status = http;
+    await assert.rejects(localYearTransitTransport({} as never, new AbortController().signal), { code });
+  }
+});
+
 test("annual and lunar requests send only required fields even if a caller supplies extra data", async (t) => {
   const request = t.mock.method(globalThis, "fetch", async (_url: string, _init?: RequestInit) =>
     Response.json({track: {}}));

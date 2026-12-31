@@ -41,6 +41,29 @@ export function annualMediation(row:MunthaRow,pairs:TajikaPair[],selected:number
   });
 }
 
+/** A pair has one trace per solar return, even if several patterns reuse it.
+ * Keep the individual legs visible, but never count a stopping point as a contact. */
+export function annualMediationSummary(row:MunthaRow,pairs:TajikaPair[],selected:number[]) {
+  const matches=annualMediation(row,pairs,selected);
+  const unique=new Set<string>();
+  const contacts=new Map<string,{pair:TajikaPair;uses:number}>();
+  let linked=0, background=0, incomplete=0;
+  for (const m of matches) {
+    if (m.sequence==="incomplete") incomplete++;
+    else if (m.linked.length) linked++;
+    else background++;
+    for (const {event,pair} of m.legs) {
+      unique.add(event.key);
+      if (!verifiedContact(event) || !event.at) continue;
+      const existing=contacts.get(event.key);
+      if (existing) existing.uses++;
+      else contacts.set(event.key,{pair,uses:1});
+    }
+  }
+  const shared=[...contacts.values()].filter(c=>c.uses>1);
+  return {matches,linked,background,incomplete,pairs:unique.size,confirmed:contacts.size,shared};
+}
+
 function active(part:AnnualPart,lord:Lord) {
   return part.major===lord || part.sub===lord;
 }

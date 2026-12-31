@@ -58,7 +58,11 @@ The natal Vimshottari and Yogini settings are unchanged.
 Editing the workshop question stays local. A submitted owner chat question
 uses the same topic rules as the workshop. Fresh owner comparisons use this
 selection too. A comparison of an archived answer reads its original inputs.
-Ordinary accounts retain their existing planner.
+Ordinary accounts retain their existing tool selection. Both chat paths now
+screen recognized unsupported methods, unresolved times, overly broad explicit
+requests and missing period or event coverage before reserving an attempt.
+For example, Navamsha is D9, while a request for Navamsha Dasha stops for
+clarification. A customer follow-up cannot inherit an owner selection.
 
 The server selects D1 and up to four divisions. Work uses D10, housing D4,
 money D2, relationships D9, education D24 and children D7. Explicit divisions
@@ -69,6 +73,12 @@ methods, ambiguous dates, missing coverage and oversized selections return
 clarification before quota reservation and inference. English and Russian
 rules are finite and can miss paraphrases.
 
+Requests naming two different calendar windows or conflicting UTC offsets
+and time zones require clarification. In a combined instant snapshot both
+period systems use the transit engine's whole-second UTC instant. A
+period-only query preserves millisecond precision. The original request time
+remains in the receipt. Previously saved snapshots are never recalculated.
+
 The provider sees the original question, existing conversation context and
 selected evidence. No model call plans the tools. New private owner receipts
 bind the selection and its method versions to the source snapshot. The owner
@@ -76,6 +86,49 @@ can distinguish supplied tables from individually cited rows. Supplementary
 D1 rulers, arudhas and karakas stay in that private audit, outside the provider
 payload and citation list. Ties are left unresolved. Historical answers retain
 their original format and checksum.
+
+### Related sources in owner readings
+
+New owner selections record `owner-source-groups-v1` in the bound snapshot.
+Each supplied row keeps its citation ID. A second, local-to-the-request label
+groups divisions of one natal body, both ends of the node axis, or the
+period paths at one instant derived from the birth Moon. Transit positions
+are separate from natal positions. In the annual event table the body or axis,
+UTC instant and event type must all match. Different labels do not establish
+independence. There is no vote total, confidence score or ranking.
+
+The owner can trace related citations back to the original claim numbers
+and rows. The private view groups house rulerships and assigned karakas by
+D1 body. It compares own signs, exaltations and falls across the selected
+divisions using the existing seven-planet sign rules. One row can have two
+attributes. An own or exalted placement alongside a fall is mixed, regardless
+of how often one side recurs. Other signs, unassigned roles and missing
+levels do not count against a reading. Period lords are compared only across
+matching levels at the same instant. Differences describe the clocks and
+do not predict contrary events.
+
+Only the group labels accompany the original facts in the model input.
+The owner chat screens explicit claims of independent corroboration in
+English and Russian. This limited wording check cannot validate a free-text
+interpretation. Earlier receipts carry no inferred grouping.
+
+For a verified owner receipt with group labels, the review compares references
+per claim. For a mixed body, a cited side can have a counterpoint in the same
+claim, elsewhere in the response or nowhere. An unused contrast is separate.
+Neutral signs provide no directional evidence. The review lists selected
+topic charts without a direct citation and flags a timing selection without
+any dated reference. Four distinct references cannot cover four subject
+charts plus timing. The review never demands extra references, changes a
+saved answer or triggers another request.
+
+In the owner lab, free review of the two synthetic relocation cases first
+rechecks saved evidence and chart-specific aliases. It then pairs conclusions
+by group, compares the referenced labels without regard to order, and finds
+shared eight-word runs or equal shorter passages outside the question.
+Only the first match per passage is displayed. Matching or different wording
+does not establish whether the interpretation follows from the calculation.
+The lab has its own fixed instant and protocol, separate from the two local
+midnight controls in the owner chat tests.
 
 The [owner strength profile](workshop-strength.md) explains the six planetary
 components, house strengths, aspects, temporal limits, related divisional

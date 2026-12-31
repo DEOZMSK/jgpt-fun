@@ -15,7 +15,7 @@ function json(value: unknown, status: number) {
 
 export async function POST(request: NextRequest) {
   if (!allowedLabRequest(request)) return json({ code: "forbidden" }, 403);
-  if (!(await validateLabSession(request.cookies.get(descope.SessionTokenCookieName)?.value))?.owner) return json({ code: "not_found" }, 404);
+  if (!(await validateLabSession(request.cookies.get(descope.SessionTokenCookieName)?.value, "calculation"))?.owner) return json({ code: "not_found" }, 404);
   if (request.headers.get("content-type")?.split(";", 1)[0].trim() !== "application/json") return json({ code: "unsupported_media_type" }, 415);
   const release = acquireCalculation(request);
   if (!release) return json({ code: "rate_limited", message: "Please wait before calculating again." }, 429);

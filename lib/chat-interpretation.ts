@@ -5,6 +5,7 @@ import type { archivedReading } from "./chat-reading-source";
 import { isRecord, READING_ANSWER_LIMIT, type ReadingTurn } from "./chat-thread";
 import { readingDeploymentAllowed } from "./reading-access";
 import { bindClaims, claimSchema, claimStyle, parseClaims, type ClaimBinding } from "./reading-claims";
+import { factorGroups } from "./reading-factors";
 import { astraRate, measureResponse, standardRate } from "./reading-usage";
 
 export const comparisonModels = [standardRate.model, astraRate.model] as const;
@@ -22,42 +23,50 @@ const deepStyle = "Write a detailed, self-contained English reading in plain tex
 
 export function interpretationEvidence(archive: NonNullable<ReturnType<typeof archivedReading>>, encode = (id: string) => id) {
   const labels = new Map<string, string>();
+  const groups = archive.selection?.factorMethod && factorGroups(archive);
+  function reference(row: string) {
+    const id = encode(row);
+    if (!groups) return { id };
+    const group = groups.get(row);
+    if (!group) throw new Error("Missing source group");
+    return { id, group };
+  }
   const charts = archive.charts.map(({ varga, rows }) => ({
     varga, placements: rows.map(({ name, sign, house, degree, nakshatra, pada }) => {
-      const id = encode(`${varga}-${name}`);
-      labels.set(id, `${varga} · ${name} in ${SIGNS[sign]}, house ${house}`);
-      return { id, planet: name, sign: SIGNS[sign], house, degree, ...(varga === "D1" ? { nakshatra, pada } : {}) };
+      const ref = reference(`${varga}-${name}`);
+      labels.set(ref.id, `${varga} · ${name} in ${SIGNS[sign]}, house ${house}`);
+      return { ...ref, planet: name, sign: SIGNS[sign], house, degree, ...(varga === "D1" ? { nakshatra, pada } : {}) };
     }),
   }));
   const dashas = archive.dashas.map(({ system, method, at, periods }) => ({
     system, method, atUtc: at, periods: periods.map(({ level, lord, start, end }) => {
-      const name = DASHA_LEVELS[level], id = encode(`${system}-${name}`);
-      labels.set(id, `${system} · ${lord} ${name} · ends ${end}`);
-      return { id, level: name, lord, startUtc: start, endUtc: end };
+      const name = DASHA_LEVELS[level], ref = reference(`${system}-${name}`);
+      labels.set(ref.id, `${system} · ${lord} ${name} · ends ${end}`);
+      return { ...ref, level: name, lord, startUtc: start, endUtc: end };
     }),
   }));
   const transit = archive.transit;
   let transits;
   if (transit?.kind === "moment") {
     transits = { kind: transit.kind, method: transit.method, atUtc: transit.at, nodes: transit.nodes, positions: transit.positions.map(p => {
-      const id = encode(`transit-${p.planet}`);
-      labels.set(id, `Transit · ${p.planet} in ${SIGNS[p.sign]} · ${transit.at}`);
-      return { ...p, id, sign: SIGNS[p.sign] };
+      const ref = reference(`transit-${p.planet}`);
+      labels.set(ref.id, `Transit · ${p.planet} in ${SIGNS[p.sign]} · ${transit.at}`);
+      return { ...p, ...ref, sign: SIGNS[p.sign] };
     }) };
   } else if (transit?.kind === "year") {
     const { kind, method, year, month, start, end, nodes, planets, eventKind, matched, events } = transit;
     transits = { kind, method, year, month, startUtc: start, endUtc: end, nodes, planets, eventKind, matched,
       events: events.map(({ fromSign, toSign, at, ...event }, index) => {
-        const id = encode(`transit-event-${index + 1}`);
-        labels.set(id, `${event.planet} ${event.kind} · ${SIGNS[toSign]} · ${at}`);
-        return { ...event, id, fromSign: SIGNS[fromSign], toSign: SIGNS[toSign], atUtc: at };
+        const ref = reference(`transit-event-${index + 1}`);
+        labels.set(ref.id, `${event.planet} ${event.kind} · ${SIGNS[toSign]} · ${at}`);
+        return { ...event, ...ref, fromSign: SIGNS[fromSign], toSign: SIGNS[toSign], atUtc: at };
       }) };
   } else if (transit?.kind === "sade-sati") {
     transits = { kind: transit.kind, method: transit.method, startUtc: transit.start, endUtc: transit.end,
       intervals: transit.intervals.map(({ sign, start, end, ...interval }, index) => {
-        const id = encode(`sade-sati-${index + 1}`);
-        labels.set(id, `Sade Sati · Saturn in ${SIGNS[sign]} · ${start.slice(0, 10)} to ${end.slice(0, 10)} UTC`);
-        return { ...interval, id, saturnSign: SIGNS[sign], startUtc: start, endUtc: end };
+        const ref = reference(`sade-sati-${index + 1}`);
+        labels.set(ref.id, `Sade Sati · Saturn in ${SIGNS[sign]} · ${start.slice(0, 10)} to ${end.slice(0, 10)} UTC`);
+        return { ...interval, ...ref, saturnSign: SIGNS[sign], startUtc: start, endUtc: end };
       }) };
   }
   return { evidence: { charts, dashas, transits, notices: archive.notices }, labels };
@@ -102,8 +111,16 @@ export function readingPayload(
 ) {
   if (deep && comparisonModel !== astraRate.model) throw new Error("Unsupported lab model");
   if (binding && (question !== binding.question || comparisonModel)) throw new Error("Wrong reading context");
+  const grouped = evidence.charts[0]?.placements[0]?.group;
+  const context = grouped ? [
+    "Rows sharing a group trace back to one basis. Do not add votes, claim independent confirmation or cite group names. Cite row IDs only.",
+    "Keep each division's subject distinct. If they pull in opposite directions, state the trade-off and cite both sides rather than taking a majority.",
+    "Compare periods only at the same instant and level. Different lords alone do not mean conflicting outcomes. A repeated lord at another level is not agreement.",
+    "Explain what the most relevant contrast changes for this particular choice. State a concrete condition that could change the advice. Avoid generic checklists or a forced yes or no.",
+    "Prioritize the central trade-off and a dated row for any timing claim. If space is limited, narrow the conclusion to the cited subjects. Never fill in a missing side or extrapolate one instant to a whole interval.",
+  ].join(" ") + " " : "";
   return JSON.stringify({
-      model: comparisonModel ?? standardRate.model, instructions: instructions + " " + (binding ? claimStyle : deep ? deepStyle : shortStyle), store: false,
+      model: comparisonModel ?? standardRate.model, instructions: instructions + " " + context + (binding ? claimStyle : deep ? deepStyle : shortStyle), store: false,
       max_output_tokens: comparisonModel ? comparisonOutput[deep ? "deep" : "short"] : 650, reasoning: { effort: comparisonModel ? "low" : "none" },
       ...(comparisonModel ? { service_tier: "default" } : {}),
       input: JSON.stringify({ question, previousTurns, chartFacts: evidence }),

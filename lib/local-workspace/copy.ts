@@ -46,6 +46,7 @@ const errors: Record<string, [string, string]> = {
   calculation_changed: ["The selected profile changed while calculating. Calculate again.", "Профиль изменился во время расчёта. Выполни расчёт заново."],
   calculation_timeout: ["The calculation timed out. Try again.", "Время ожидания расчёта истекло. Попробуй ещё раз."],
   workshop_sign_in_required: ["Sign in as the workspace owner and try again.", "Войди как владелец мастерской и повтори расчёт."],
+  rate_limited: ["Too many calculations. Wait a minute and try again.", "Слишком много расчётов. Подожди минуту и повтори."],
   engine_unavailable: ["The calculation service is temporarily unavailable. Try again.", "Сервис расчётов временно недоступен. Попробуй ещё раз."],
   invalid_calculation: ["The result has an unsupported or invalid structure.", "Структура результата некорректна или не поддерживается."],
   invalid_backup: ["Stored data is invalid or uses an unsupported version. It has not been replaced.", "Сохранённые данные некорректны или имеют неподдерживаемую версию. Они не заменены."],

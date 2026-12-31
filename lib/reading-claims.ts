@@ -39,7 +39,7 @@ export function bindClaims(archive: Archive, request: Request, digest: string) {
     aliases.set(alias, id);
     return alias;
   }
-  return { calculation, requestKey, question: request.question, encode, aliases };
+  return { calculation, requestKey, question: request.question, encode, aliases, grouped: !!archive.selection?.factorMethod };
 }
 export type ClaimBinding = ReturnType<typeof bindClaims>;
 
@@ -68,7 +68,11 @@ const english = new RegExp("\\b(?:" + SIGNS.join("|") +
   "|sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|dasha|mahadasha|antardasha|yogini|vimshottari|lagna|ascendant|nakshatra|transits?|retrograde|house of|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) house|guaranteed|destined to)\\b", "iu");
 const russian = /(?:^|[^\p{L}])(?:солнц|лун[аыуеой]|меркури|венер|марс|юпитер|сатурн|раху|кету|лагн[аыуеой]|накшатр|транзит|вимшоттар|йогини|(?:маха|антар)?даш[аиеуы]|ретроград|гарантирован)/iu;
 const month = /\b(?:january|february|march|april|june|july|august|september|october|november|december)\b|(?:^|[^\p{L}])(?:январ|феврал|март|апрел|ма[йея]|ию[нл]|август|сентябр|октябр|ноябр|декабр)\p{L}{0,2}(?!\p{L})/iu;
-const timed = /\b(?:today|tomorrow|right now|(?:this|next) (?:week|month|year)|current period)\b|сегодня|завтра|прямо сейчас|текущ[а-я]+ период/iu;
+const timed = /\b(?:today|tomorrow|yesterday|now|currently|(?:this|next) (?:week|month|year)|current period|in six months)\b|сегодня|завтра|вчера|сейчас|через полгода|через шесть месяцев|текущ[а-я]+ период/iu;
+// A statement about independent evidence or unanimity is never established by
+// the reference list. Do not reject ordinary advice about acting independently.
+const independent = /\bindependent (?:confirmations?|evidence|signals?|indicators?|factors?|proof|sources?)\b|\bindependently (?:confirm|support|prove|point|agree)\w*\b|независим\p{L}* (?:подтвержден|сигнал|показател|фактор|свидетельств|доказательств|источник)/iu;
+const unanimous = /\b(?:all|both) (?:the )?(?:signals|indicators|sources|factors) (?:agree|confirm|prove|point(?! (?:in |to |towards? )?(?:different|opposite|conflicting|divergent)\b))\b|(?:все|оба) (?:показател|фактор|сигнал)\p{L}* (?:соглас|подтвержд|указыва(?!\p{L}* (?:на |в )?(?:разн|противоположн|противореч)))/iu;
 function insight(value: unknown) {
   if (typeof value !== "string" || !value.trim() || value.length > 1300) throw new Error("Invalid insight");
   const normalized = value.normalize("NFKC");
@@ -87,6 +91,9 @@ export function parseClaims(raw: unknown, binding: ClaimBinding, labels: Map<str
         row.ids.length < 1 || row.ids.length > 2 || new Set(row.ids).size !== row.ids.length)
       throw new Error("Invalid claim references");
     const text = insight(row.text);
+    const prose = text.normalize("NFKC").replace(/[\p{P}\s]+/gu, " ");
+    if (binding.grouped && (independent.test(prose) || unanimous.test(prose)))
+      throw new Error("Unsupported evidence count");
     const key = text.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu, "");
     if (texts.has(key)) throw new Error("Repeated claim");
     texts.add(key);

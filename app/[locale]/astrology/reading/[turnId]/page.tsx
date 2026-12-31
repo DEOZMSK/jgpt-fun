@@ -14,6 +14,7 @@ import { isReadingTurnId, type StoredReadingTurn } from "../../../../../lib/chat
 import { authProjectId, requireLabOwner } from "../../../../../lib/lab-auth";
 import { accountStorageKey } from "../../../../../lib/lab-storage";
 import { topicCharts, type ReadingTopic } from "../../../../../lib/owner-selection";
+import { reviewCoverage } from "../../../../../lib/reading-factors";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,85 @@ const displayUtc = (iso: string) => iso.replace("T", " ").slice(0, -1);
 const utc = (iso: string) => <time dateTime={iso}>{displayUtc(iso)}</time>;
 
 type Audit = Extract<NonNullable<ReturnType<typeof readingAudit>>, { format: 2 }>;
+
+function FactorReview({ audit, locale }: { audit: Audit; locale: AstrologyLocale }) {
+  const t = (en: string, ru: string) => locale === "ru" ? ru : en;
+  if (!audit.selection?.factorMethod || !audit.claims) return null;
+  const review = reviewCoverage(audit, audit.claims);
+  if (!review) return <p>{t("Clarification requested. There are no claims to review.",
+    "Запрошено уточнение. Тезисов для сверки нет.")}</p>;
+  const { roles, repeated, dignities, periods, contrasts, uncited, missingTime, needsMoreThanFour } = review;
+  const oneSided = contrasts.some(c => c.points.some(p => p.missing.length));
+  if (!roles.length && !repeated.length && !dignities.length && !periods.length && !uncited.length && !missingTime) return null;
+  const n = (value: string) => astrologyName(value, locale);
+  return <details className={reading.factors}>
+    <summary>{t("Shared sources and differences", "Общие основания и различия")}
+      {!!contrasts.length && <> · {t("Mixed indications", "Разнонаправленные показатели")} — {contrasts.map(c => n(c.name)).join(", ")}</>}
+      {oneSided && <> · {t("One side uncited", "Есть встречные строки без ссылки")}</>}
+      {missingTime && <> · {t("Timing uncited", "Нет ссылки на срок")}</>}
+    </summary>
+    <p>{t("This check uses the saved tables. A repeated source adds context, never a vote for an outcome.",
+      "Сверка по сохранённым таблицам. Повтор одного источника уточняет контекст, но не делает вывод надёжнее.")}</p>
+    {(contrasts.length > 0 || uncited.length > 0 || missingTime) && <>
+      <h3>{t("What the answer cites", "Что учтено в ссылках")}</h3>
+      {missingTime && <p>{t("No period or transit is cited. Check any advice about timing.",
+        "Нет ссылки на период или транзит. Проверьте, есть ли в тексте вывод о сроках.")}</p>}
+      {!!uncited.length && <p>{t("Selected topic charts without a citation", "Тематические карты без ссылки")} — {uncited.join(", ")}.</p>}
+      {needsMoreThanFour && <p>{t("A short answer has four distinct references at most. Narrow the question to review every subject and its timing.",
+        "В коротком ответе до четырёх разных ссылок. Чтобы проверить все темы и срок, разделите вопрос.")}</p>}
+      {contrasts.map(c => <div key={c.name}>
+        <b>{n(c.name)}</b>
+        {!c.points.length && <> · {t("Neither side is cited", "Нет ссылок ни на одну сторону")}</>}
+        {c.points.map(p => <div key={p.number}>
+          {t("Point", "Тезис")} {p.number} · {p.together ? t("Both sides cited", "Есть ссылки на обе стороны")
+            : p.elsewhere.length ? t("Other side in point ", "Встречная сторона в тезисе ") + p.elsewhere.join(", ")
+            : t("Uncited counterpoint", "Встречное положение без ссылки")}
+          {p.missing.map(r => <span key={r.id}> · <a href={`#fact-${r.id}`}>{r.varga} · {n(SIGNS[r.sign])}</a></span>)}
+        </div>)}
+      </div>)}
+      <p>{t("Check the wording separately. A narrow observation can use one side. A broad conclusion needs the trade-off explained.",
+        "Сверьте смысл вручную. Для узкого наблюдения может хватить одной стороны. В общем выводе важно объяснить расхождение.")}</p>
+    </>}
+    {!!repeated.length && <>
+      <h3>{t("Related citations in the answer", "Связанные ссылки в ответе")}</h3>
+      <ul>{repeated.map(rows => <li key={rows[0].id}>
+        {rows.map(({ id, label, claims }) => <div key={id}>
+          {t("Point", "Тезис")} {claims.join(", ")} · <a href={`#fact-${id}`}>{label}</a>
+        </div>)}
+      </li>)}</ul>
+    </>}
+    {!!roles.length && <>
+      <h3>{t("One planet, several D1 roles", "Одна планета в нескольких ролях D1")}</h3>
+      <ul>{roles.map(r => <li key={r.id}><a href={`#fact-${r.id}`}>{n(r.name)}</a>
+        {" · "}{[...r.houses.map(h => t("Ruler of house ", "Управитель дома ") + h), ...r.karakas].join(" · ")}</li>)}</ul>
+    </>}
+    {!!dignities.length && <>
+      <h3>{t("Sign dignity across selected charts", "Положения в знаках по выбранным картам")}</h3>
+      <p>{t("Only own signs, exaltations and falls are compared. A contrast between subjects is not a prediction.",
+        "Сопоставлены только свой знак, экзальтация и падение. Различия по темам сами по себе не предсказывают исход.")}</p>
+      <ul>{dignities.map(d => <li key={d.name}>
+        <b>{n(d.name)}</b> · {d.mixed ? t("Mixed", "Разные направления") : t("Same direction", "Одно направление")}
+        {d.rows.map(r => <div key={r.id}>
+          <a href={`#fact-${r.id}`}>{r.varga} · {n(SIGNS[r.sign])}</a>
+          {" · "}{[r.own && t("own sign", "свой знак"), r.exalted && t("exaltation", "экзальтация"),
+            r.debilitated && t("fall", "падение")].filter(Boolean).join(", ")}
+        </div>)}
+      </li>)}</ul>
+    </>}
+    {!!periods.length && <>
+      <h3>{t("Period rulers at the same instant", "Управители периодов на один момент")}</h3>
+      <p>{t("Compare matching levels. Different rulers do not imply opposite outcomes.",
+        "Сравниваются одинаковые уровни. Из различия управителей не следует противоположный прогноз.")}</p>
+      <ul>{periods.map(p => <li key={p.level}><b>{n(p.level)}</b> · {p.same ? t("Same ruler", "Один управитель") : t("Different rulers", "Разные управители")}
+        <div><a href={`#fact-${p.vim.id}`}>{t("Vimshottari", "Вимшоттари")} · {n(p.vim.lord)}</a>
+          {" / "}<a href={`#fact-${p.yog.id}`}>{t("Yogini", "Йогини")} · {n(p.yog.lord)}</a></div>
+      </li>)}</ul>
+    </>}
+    <small>{t("The role and dignity comparisons are for owner review only. The model only sees group labels alongside the supplied rows.",
+      "Сверка ролей и положений доступна только владельцу. К строкам для модели добавлены только метки общих оснований.")}</small>
+    <div><code>{audit.selection.factorMethod}</code></div>
+  </details>;
+}
 
 function ToolSelection({ audit, locale }: { audit: Audit; locale: AstrologyLocale }) {
   const pick = audit.selection;
@@ -193,6 +273,7 @@ export default async function ReadingCalculationPage({ params }: { params: Promi
         {!unavailable && !audit && <p role="status">{t("The saved calculation for this answer could not be verified.", "Сохранённый расчёт для этого ответа не удалось подтвердить.")}</p>}
         {audit?.format === 2 && <>
           <ToolSelection audit={audit} locale={locale} />
+          <FactorReview audit={audit} locale={locale} />
           <p><code>{audit.version}</code> · Swiss Ephemeris {audit.engineVersion}</p>
           {audit.notices.length > 0 && <ul>{audit.notices.map(notice => <li key={notice}>{notice}</li>)}</ul>}
           {audit.charts.map(({ varga, rows }) => <section key={varga} aria-label={varga}>

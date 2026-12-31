@@ -28,6 +28,7 @@
 .instant > strong { display:block; margin:.35rem 0; }
 .panel > details > .controls { margin-top:.65rem; }
 .card b, .results small { display:block; }
+.card .inlineName { display:inline; }
 .results small { font-size:13px; color:var(--muted); }
 .section { border-top:1px solid var(--line); padding-block:.25rem; }
 .section > details { margin-left: .9rem; }

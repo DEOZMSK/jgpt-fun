@@ -7,8 +7,10 @@ export const topicCharts = {
 } as const satisfies Record<Topic | "children", Varga>;
 
 export type ReadingTopic = keyof typeof topicCharts;
+export const FACTOR_METHOD = "owner-source-groups-v1";
 export type OwnerSelection = {
   version: 1;
+  factorMethod?: typeof FACTOR_METHOD;
   origin: "question" | "named" | "follow-up" | "natal";
   timing: "moment" | "requested" | "none";
   topics: ReadingTopic[];
@@ -21,6 +23,7 @@ function unique<T>(items: T[]) { return new Set(items).size === items.length; }
 
 export function validOwnerSelection(x: unknown, names: readonly string[]): x is OwnerSelection {
   if (!isRecord(x) || x.version !== 1 || !["question", "named", "follow-up", "natal"].some(v => v === x.origin) ||
+      (x.factorMethod !== undefined && x.factorMethod !== FACTOR_METHOD) ||
       !["moment", "requested", "none"].some(v => v === x.timing) ||
       !Array.isArray(x.topics) || x.topics.length > Object.keys(topicCharts).length || !unique(x.topics) ||
       !x.topics.every(t => typeof t === "string" && Object.hasOwn(topicCharts, t))) return false;

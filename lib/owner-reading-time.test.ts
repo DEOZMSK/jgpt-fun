@@ -1,12 +1,50 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { planReading } from "./chat-reading-plan";
+import { planCustomerReading, planOwnerReading } from "./owner-reading-plan";
 import { ownerReadingTime } from "./owner-reading-time";
 
 const now = new Date("2026-12-26T00:00:00Z");
+function bothPlans(q: string) {
+  const owner = planOwnerReading(q, now, "Australia/Sydney");
+  return ["issue" in owner ? owner.issue : owner.plan, planCustomerReading(q, now, "Australia/Sydney")];
+}
+
 function scope(question: string, zone = "Australia/Sydney") {
   return ownerReadingTime(question, planReading(question, now, zone).date);
 }
+
+test("both chat roles reject a second window even when the year is the same", () => {
+  for (const q of [
+    "Transits in January 2027 or March 2027?", "Compare 2027-01 and 2027-06 transits",
+    "Compare transits on June 1, 2027 and June 2, 2027", "Транзиты в январе и марте 2027?",
+    "Транзиты на 2 июня 2027 или 3 июня 2027?", "Career on 2027-06-02 or 2027-07",
+    "Saturn transits in 2027-03 versus May 2027", "Transits now or in March 2027?",
+    "Compare transits March 7 and 8, 2027",
+  ]) assert.deepEqual(bothPlans(q), ["reading_time", "reading_time"], q);
+  for (const q of ["Transits in May 2027", "Транзиты в мае 2027", "Transits in 2027-05"]) {
+    for (const plan of bothPlans(q)) {
+      assert.ok(typeof plan !== "string", q);
+      assert.equal(plan.date?.month, "2027-05", q);
+      assert.equal(plan.mode, "year", q);
+    }
+  }
+});
+
+test("both chat roles require explicit UTC, offsets and named zones to agree", () => {
+  assert.deepEqual(bothPlans("Transits in 2027 UTC Europe/London"), ["reading_time", "reading_time"]);
+  for (const suffix of ["Z Asia/Bishkek", "+06:00 UTC", " UTC Asia/Bishkek", " Asia/Bishkek Europe/Berlin"]) {
+    const q = "Career on 2027-06-02 10:00" + suffix;
+    assert.deepEqual(bothPlans(q), ["reading_time", "reading_time"], q);
+  }
+  for (const suffix of ["Z UTC", "+00:00 UTC", " UTC UTC", "Z Africa/Accra", "Z Africa/Accra Africa/Accra"]) {
+    const q = "Career on 2027-06-02 10:00" + suffix;
+    for (const plan of bothPlans(q)) {
+      assert.ok(typeof plan !== "string", q);
+      assert.equal(plan.date?.at.toUTC().toISO(), "2027-06-02T10:00:00.000Z", q);
+    }
+  }
+});
 
 test("owner timing keeps real instants separate from timeless questions in both languages", () => {
   for (const q of [

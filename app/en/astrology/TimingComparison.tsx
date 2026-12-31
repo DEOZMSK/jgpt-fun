@@ -13,6 +13,8 @@ import { changeCounts, charaLinks, navamshaLinks, eventLinks, loadTiming, period
 import { astrologyName, type AstrologyLocale } from "../../../lib/astrology/workspace-copy";
 import { activeAt, lunarComparison, type LunarComparison, type LunarSegment } from "../../../lib/astrology/lunar-bala";
 import { localLunarTransport, localYearTransitTransport } from "../../../lib/local-workspace/controller";
+import { WorkspaceError } from "../../../lib/local-workspace/model";
+import { workspaceError } from "../../../lib/local-workspace/copy";
 import { CitySearch } from "./CitySearch";
 import { VarshaPanel } from "./Varshaphala";
 import { LunarKey, LunarMoment, LunarReading, LunarTimeline } from "./LunarTiming";
@@ -254,7 +256,8 @@ export function TimingPanel({ result, locale, question, southern }: Props & { re
       if (!request.signal.aborted) { setLunar(moon); setReport(data); }
     } catch (e) {
       if (!request.signal.aborted) setError(e instanceof TimingError ? messages[e.code] :
-        t("Could not load transit years. Check your owner session and retry.", "Не удалось загрузить транзиты. Проверь вход владельца и повтори."));
+        e instanceof WorkspaceError ? workspaceError(e.code, locale) :
+        t("Could not load transits. Check your connection and retry.", "Не удалось загрузить транзиты. Проверь соединение и повтори."));
     } finally {
       if (!request.signal.aborted) setBusy(false);
     }

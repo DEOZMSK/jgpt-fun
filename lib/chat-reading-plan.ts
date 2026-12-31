@@ -23,7 +23,8 @@ const months = [
   "january|январ[ьяе]", "february|феврал[ьяе]", "march|март[ае]?", "april|апрел[ьяе]", "may|ма[йея]", "june|июн[ьяе]",
   "july|июл[ьяе]", "august|август[ае]?", "september|сентябр[ьяе]", "october|октябр[ьяе]", "november|ноябр[ьяе]", "december|декабр[ьяе]",
 ];
-const namedDate = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:(\\d{1,2})\\s+)?(${months.join("|")})(?:\\s+(\\d{1,2}),?)?\\s+(\\d{4})\\b`, "u");
+export const namedDate = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:(\\d{1,2})\\s+)?(${months.join("|")})(?:\\s+(\\d{1,2}),?)?\\s+(\\d{4})\\b`, "u");
+export const namedZone = /\b(?:africa|america|asia|atlantic|australia|europe|indian|pacific)\/[a-z_]+(?:\/[a-z_]+)?\b/u;
 const supported = new Set<string>(VARGAS);
 export const MAX_READING_CHARTS = 5;
 export const MAX_READING_EVENTS = 32;
@@ -50,7 +51,7 @@ function requestedDate(q: string, now: DateTime, notices: string[]) {
   const clock = day?.[2] ?? /(?<![:\d])\b(\d{1,2}:\d\d(?::\d\d)?)(?![:\d])/u.exec(q)?.[1]?.replace(/^\d:/, h => "0" + h);
   const utc = day?.[3]?.trim().toUpperCase() === "UTC" || /\butc\b/u.test(q);
   const suffix = day?.[3]?.trim().toUpperCase().replace("UTC", "Z") ?? (utc ? "Z" : "");
-  const zone = utc ? "Etc/UTC" : /\b(?:africa|america|asia|atlantic|australia|europe|indian|pacific)\/[a-z_]+(?:\/[a-z_]+)?\b/u.exec(q)?.[0] ?? now.zone;
+  const zone = utc ? "Etc/UTC" : namedZone.exec(q)?.[0] ?? now.zone;
   const local = base || clock ? `${base ? (base.length === 7 ? base + "-01" : base) : now.plus({ days: relative }).toISODate()}T${clock ?? "12:00"}` : null;
   const at = local ? DateTime.fromISO(local + suffix, { zone, setZone: Boolean(suffix) }) : now.plus({ days: relative });
   if (!at.isValid || at.year < 1900 || at.year > 2100 || (local && !suffix &&
@@ -67,7 +68,7 @@ function requestedDate(q: string, now: DateTime, notices: string[]) {
 export function planReading(question: string, now: Date, timezone: string, previous?: ReadingArchiveSource) {
   const q = question.toLowerCase().normalize("NFKC");
   const notices: string[] = [];
-  const ids = [...q.matchAll(/(?:^|[^\p{L}\p{N}])[dд]\s*[-‐‑–]?\s*(\d{1,3})(?![\p{L}\p{N}])/gu)].map(m => `D${Number(m[1])}`);
+  const ids = [...q.matchAll(/(?:^|[^\p{L}\p{N}])[dд]\s*[\p{Pd}−]?\s*(\d{1,3})(?![\p{L}\p{N}])/gu)].map(m => `D${Number(m[1])}`);
   const explicit = VARGAS.filter(v => ids.includes(v) || vargaAliases[v]?.test(q));
   const unknown = [...new Set(ids.filter(id => !supported.has(id)))];
   if (unknown.length) notices.push(`The workshop does not support ${unknown.slice(0, 8).join(", ")}${unknown.length > 8 ? " and other requested vargas" : ""}.`);
